@@ -1406,11 +1406,13 @@ pub mod sys_io {
 
     const EVIOCGRAB: libc::c_ulong = 0x40044590;
 
-    /// Responsive evdev reader with exclusive EVIOCGRAB and fast 55ms navigation key-repeat.
+    /// Responsive evdev reader with exclusive EVIOCGRAB, fast 55ms navigation key-repeat,
+    /// and 420ms deliberate hold trigger for Favorite toggle (`X`).
     pub struct EvdevReader {
         files: Vec<File>,
         held: HashSet<u16>,
         repeat_due: Option<(Btn, Instant)>,
+        x_hold_due: Option<Instant>,
     }
 
     impl EvdevReader {
@@ -1435,6 +1437,7 @@ pub mod sys_io {
                 files,
                 held: HashSet::new(),
                 repeat_due: None,
+                x_hold_due: None,
             }
         }
 
@@ -1467,6 +1470,9 @@ pub mod sys_io {
                         }
                         if val == 0 {
                             self.held.remove(&code);
+                            if code == 30 {
+                                self.x_hold_due = None;
+                            }
                             if let Some((rb, _)) = self.repeat_due {
                                 if Self::map_nav(code) == Some(rb) {
                                     self.repeat_due = None;
@@ -1476,6 +1482,12 @@ pub mod sys_io {
                         }
                         if val == 1 {
                             let is_new = self.held.insert(code);
+                            if code == 30 {
+                                if is_new {
+                                    self.x_hold_due = Some(Instant::now() + Duration::from_millis(420));
+                                }
+                                continue;
+                            }
                             let b = match code {
                                 103 => Some(Btn::Up),
                                 108 => Some(Btn::Down),
@@ -1483,7 +1495,6 @@ pub mod sys_io {
                                 106 => Some(Btn::Right),
                                 44 => Some(Btn::A),
                                 45 => Some(Btn::B),
-                                30 => Some(Btn::X),
                                 31 => Some(Btn::Y),
                                 16 => Some(Btn::L1),
                                 17 => Some(Btn::R1),
@@ -1501,6 +1512,12 @@ pub mod sys_io {
                             }
                         }
                     }
+                }
+            }
+            if let Some(due) = self.x_hold_due {
+                if Instant::now() >= due {
+                    self.x_hold_due = None;
+                    btns.push(Btn::X);
                 }
             }
             if let Some((rb, due)) = self.repeat_due {

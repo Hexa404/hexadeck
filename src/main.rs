@@ -897,12 +897,12 @@ impl App {
             266,
             W as i32 - 16,
             22,
-            11,
+            10,
             true,
             HERO_GOLD,
             None,
             HAlign::Center,
-            "[A] PLAY   [B] BACK   [X] FAV   [L/R] SYSTEM   [START] HEXADECK SETUP",
+            "[A] PLAY   [B] BACK   [X] FAV (HOLD)   [Y] FILTER   [L/R] SYSTEM   [START] SETUP",
         );
         self.assets.games_bg_cache = Some(tmp.buf);
     }
@@ -1187,7 +1187,7 @@ impl App {
                     cv.draw_text_in_rect(
                         fs,
                         78,
-                        card_y + 8,
+                        card_y + card_h / 2 - 18,
                         154,
                         18,
                         11,
@@ -1200,7 +1200,7 @@ impl App {
                     cv.draw_text_in_rect(
                         fs,
                         78,
-                        card_y + 28,
+                        card_y + card_h / 2 + 2,
                         154,
                         16,
                         10,
@@ -1210,21 +1210,6 @@ impl App {
                         HAlign::Left,
                         &format!("Plays: {}x  |  {} Fav", total_plays, total_favs),
                     );
-                    if card_h >= 72 {
-                        cv.draw_text_in_rect(
-                            fs,
-                            78,
-                            card_y + 48,
-                            154,
-                            16,
-                            10,
-                            false,
-                            HERO_CORAL,
-                            None,
-                            HAlign::Left,
-                            "[X] Toggle Fav  [Y] Filter",
-                        );
-                    }
                 }
             }
         }
@@ -1264,10 +1249,10 @@ impl App {
                 18,
                 10,
                 true,
-                if g.favorite { HERO_GOLD } else { WHITE },
+                if g.favorite { HERO_GOLD } else { MUTED },
                 None,
                 HAlign::Center,
-                if g.favorite { "FAV" } else { "[X] FAV" },
+                if g.favorite { "FAV" } else { "STD" },
             );
 
             // Played Card

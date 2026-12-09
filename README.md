@@ -129,7 +129,7 @@ cargo run -- --self-test ./preview_out
 - **D-Pad / `L1`/`R1`:** Switch consoles (Home) or scroll games / settings
 - **`A`:** Open console / Launch selected game / Confirm action
 - **`B`:** Back
-- **`X`:** Toggle Favorite (`gamelist.xml`)
+- **`X` (Hold):** Toggle Favorite (`gamelist.xml`)
 - **`Y`:** Toggle Favorites-only filter
 - **`START`:** Open **HEXADECK SETUP**
 

@@ -794,7 +794,7 @@ impl App {
                     width: self.base_dims.0,
                     height: self.base_dims.1,
                 };
-                self.setup_notice = "Layar direset ke Auto / Match ES!".into();
+                self.setup_notice = "Screen reset to Auto / Match ES!".into();
             }
             _ => {}
         }
@@ -825,10 +825,10 @@ impl App {
             }
             3 if b == Btn::A => {
                 self.sfx.play(&self.assets.wav_path(self.cfg.sfx_pack));
-                self.setup_notice = format!("Memutar {}...", self.cfg.sfx_pack.label());
+                self.setup_notice = format!("Playing {}...", self.cfg.sfx_pack.label());
             }
             4 if b == Btn::A => {
-                self.setup_notice = "Menyelaraskan Audio & BT...".into();
+                self.setup_notice = "Syncing Audio & BT...".into();
                 let _ = self.audio_tx.send(AudioReq::ResyncBt);
             }
             5 => {
@@ -840,7 +840,7 @@ impl App {
                 self.cfg.sound_fx = true;
                 self.cfg.sfx_pack = SfxPack::Scroll;
                 save_cfg(&self.assets.cache_dir, &self.cfg);
-                self.setup_notice = "Reset Audio ke Default ES...".into();
+                self.setup_notice = "Resetting Audio to ES Default...".into();
                 let _ = self.audio_tx.send(AudioReq::ResetEsDefault);
             }
             _ => {}
@@ -875,7 +875,7 @@ impl App {
             HERO_GOLD,
             None,
             HAlign::Center,
-            "[L/R] KONSOL   [A] BUKA   [Y] FAVORIT   [START] HEXADECK SETUP",
+            "[L/R] SYSTEM   [A] OPEN   [Y] FAVORITES   [START] HEXADECK SETUP",
         );
 
         self.assets.sys_screen_cache.insert(sys_name.to_string(), tmp.buf);
@@ -902,7 +902,7 @@ impl App {
             HERO_GOLD,
             None,
             HAlign::Center,
-            "[A] MAIN   [B] BACK   [X] FAV   [L/R] KONSOL   [START] HEXADECK SETUP",
+            "[A] PLAY   [B] BACK   [X] FAV   [L/R] SYSTEM   [START] HEXADECK SETUP",
         );
         self.assets.games_bg_cache = Some(tmp.buf);
     }
@@ -1000,7 +1000,7 @@ impl App {
         );
 
         cv.draw_comic_panel(38, 152, 228, 24, CARD_MID, INK, INK, 0);
-        let stats_line = format!("{} GAMES  |  {} FAVORIT  |  [A] BUKA", game_cnt, fav_cnt);
+        let stats_line = format!("{} GAMES  |  {} FAVORITES  |  [A] OPEN", game_cnt, fav_cnt);
         cv.draw_text_in_rect(fs, 44, 153, 216, 22, 10, false, HERO_GOLD, None, HAlign::Center, &stats_line);
 
         // Right Featured Games Visual Showcase Panel (fills area with real/top console games + boxart!)
@@ -1026,7 +1026,7 @@ impl App {
 
         if top_games.is_empty() {
             cv.draw_console_motif(&cur_name, 389, 122, st.accent, INK, PAPER_CREAM);
-            cv.draw_text_in_rect(fs, 296, 152, 186, 22, 11, false, MUTED, None, HAlign::Center, "BELUM ADA GAME");
+            cv.draw_text_in_rect(fs, 296, 152, 186, 22, 11, false, MUTED, None, HAlign::Center, "NO GAMES YET");
         } else {
             for (gi, fg) in top_games.iter().enumerate() {
                 let ry = 85 + gi as i32 * 49;
@@ -1047,11 +1047,11 @@ impl App {
                 let tcol = if gi == 0 { HERO_GOLD } else { WHITE };
                 cv.draw_text_in_rect(fs, 342, ry + 4, 136, 18, 11, true, tcol, None, HAlign::Left, &fg.title);
                 let sub = if !fg.genre.is_empty() {
-                    format!("{}  |  {}x main", fg.genre, fg.playcount)
+                    format!("{}  |  {}x played", fg.genre, fg.playcount)
                 } else if fg.favorite {
-                    format!("Favorit  |  {}x main", fg.playcount)
+                    format!("Favorite  |  {}x played", fg.playcount)
                 } else {
-                    format!("Siap Main  |  {}x main", fg.playcount)
+                    format!("Ready  |  {}x played", fg.playcount)
                 };
                 cv.draw_text_in_rect(fs, 342, ry + 23, 136, 16, 10, false, st.accent, None, HAlign::Left, &sub);
             }
@@ -1105,7 +1105,7 @@ impl App {
         cv.draw_text_in_rect(fs, 12, 10, 170, 24, h_sz, true, INK, None, HAlign::Center, &hdr_sys);
 
         cv.draw_comic_panel(194, 8, 310, 28, CARD_DARK, INK, INK, 2);
-        let hdr_mode = if self.favorites_only { "FAVORIT" } else { "GAMES" };
+        let hdr_mode = if self.favorites_only { "FAVORITES" } else { "GAMES" };
         cv.draw_text_in_rect(
             fs,
             202,
@@ -1140,7 +1140,7 @@ impl App {
         let has_scroll = vis.len() > max_rows;
         let row_w = if has_scroll { 223 } else { 230 };
         if vis.is_empty() {
-            cv.draw_text_in_rect(fs, 14, 120, 226, 40, 14, true, INK, None, HAlign::Center, "TIDAK ADA GAME FAVORIT");
+            cv.draw_text_in_rect(fs, 14, 120, 226, 40, 14, true, INK, None, HAlign::Center, "NO FAVORITE GAMES");
         } else {
             let start = self.game_idx.saturating_sub(max_rows / 2).min(vis.len().saturating_sub(max_rows));
             for slot in 0..max_rows {
@@ -1208,7 +1208,7 @@ impl App {
                         CARD_MID,
                         None,
                         HAlign::Left,
-                        &format!("Total: {}x main  |  {} Fav", total_plays, total_favs),
+                        &format!("Plays: {}x  |  {} Fav", total_plays, total_favs),
                     );
                     if card_h >= 72 {
                         cv.draw_text_in_rect(
@@ -1241,7 +1241,7 @@ impl App {
                 cv.draw_console_motif(&sys_name, 342, 86, st.accent, INK, WHITE);
                 cv.draw_comic_panel(270, 114, 144, 24, st.accent, INK, INK, 0);
                 cv.draw_text_in_rect(fs, 274, 115, 136, 22, 11, true, INK, None, HAlign::Center, &g.title);
-                let lbl = if g.image_path.is_some() { "MEMUAT BOXART..." } else { "HEXADECK ARTWORK" };
+                let lbl = if g.image_path.is_some() { "LOADING BOXART..." } else { "HEXADECK ARTWORK" };
                 cv.draw_text_in_rect(fs, 262, 142, 160, 16, 9, false, MUTED, None, HAlign::Center, lbl);
             }
 
@@ -1296,7 +1296,7 @@ impl App {
             cv.fill_halftone(256, 204, 246, 50, PANEL_WARM, PANEL_WARM_DOT, 7);
             let desc = if g.desc.is_empty() {
                 format!(
-                    "Tekan [A] untuk memainkan {} dalam mode HEXADECK Zero-RAM (hemat +108 MB RAM).",
+                    "Press [A] to launch {} in HEXADECK Zero-RAM mode (+108 MB free RAM).",
                     g.title
                 )
             } else {
@@ -1323,8 +1323,8 @@ impl App {
         cv.draw_text_in_rect(fs, mx + 14, my + 2, 198, 32, 17, true, HERO_GOLD, None, HAlign::Left, "HEXADECK SETUP");
 
         let tabs = [
-            ("UMUM", SetupTab::General),
-            ("LAYAR", SetupTab::Screen),
+            ("GENERAL", SetupTab::General),
+            ("SCREEN", SetupTab::Screen),
             ("AUDIO", SetupTab::Audio),
         ];
         for (ti, (lbl, t)) in tabs.iter().enumerate() {
@@ -1348,9 +1348,9 @@ impl App {
         }
 
         let sub_info = match self.setup_tab {
-            SetupTab::General => "Konfigurasi HEXADECK & Manajemen Daya Konsol".into(),
+            SetupTab::General => "HEXADECK Configuration & Power Management".into(),
             SetupTab::Screen => format!(
-                "Viewport Aktif: {} -> X:{} Y:{} ({}x{})",
+                "Active Viewport: {} -> X:{} Y:{} ({}x{})",
                 self.dcfg.preset,
                 self.dcfg.offset_x,
                 self.dcfg.offset_y,
@@ -1358,7 +1358,7 @@ impl App {
                 if self.dcfg.height > 0 { self.dcfg.height } else { self.base_dims.1 },
             ),
             SetupTab::Audio => format!(
-                "Output Aktif: {} | Volume: {}% | Default: Sesuai ES",
+                "Active Output: {} | Volume: {}% | Default: Match ES",
                 self.audio_out, self.audio_vol
             ),
         };
@@ -1368,37 +1368,37 @@ impl App {
 
         let rows: Vec<(String, String)> = match self.setup_tab {
             SetupTab::General => vec![
-                ("Filter Favorit Saja".into(), if self.favorites_only { "ON".into() } else { "OFF".into() }),
+                ("Favorites Filter Only".into(), if self.favorites_only { "ON".into() } else { "OFF".into() }),
                 (
-                    "Default Saat Boot".into(),
+                    "Default Boot Launcher".into(),
                     if self.cfg.default_boot == "hexadeck" { "HEXADECK".into() } else { "EmulationStation".into() },
                 ),
-                ("Pindah ke EmulationStation Sekarang".into(), "[A] Pindah".into()),
-                ("Safe Reboot Konsol".into(), "[A] Reboot".into()),
-                ("Safe Shutdown (Matikan Aman)".into(), "[A] Matikan".into()),
-                ("Tutup HEXADECK SETUP".into(), "[B] Kembali".into()),
+                ("Switch to EmulationStation Now".into(), "[A] Switch".into()),
+                ("Safe Reboot System".into(), "[A] Reboot".into()),
+                ("Safe Shutdown (Power Off)".into(), "[A] Shutdown".into()),
+                ("Close HEXADECK SETUP".into(), "[B] Close".into()),
             ],
             SetupTab::Screen => vec![
-                ("Preset Kalibrasi Layar".into(), match self.dcfg.preset.as_str() {
+                ("Display Calibration Preset".into(), match self.dcfg.preset.as_str() {
                     "fit_16_9" => "Fit 16:9 (HDMI)".into(),
                     "full_pal" => "Full PAL (720x576)".into(),
                     "custom" => "Custom Tuning".into(),
                     _ => "Auto / Match ES".into(),
                 }),
-                ("Posisi Horizontal (Offset X)".into(), format!("{} px", self.dcfg.offset_x)),
-                ("Posisi Vertikal (Offset Y)".into(), format!("{} px", self.dcfg.offset_y)),
-                ("Lebar Layar (Width)".into(), format!("{} px", if self.dcfg.width > 0 { self.dcfg.width } else { self.base_dims.0 })),
-                ("Tinggi Layar (Height)".into(), format!("{} px", if self.dcfg.height > 0 { self.dcfg.height } else { self.base_dims.1 })),
-                ("Reset ke Auto / Match ES".into(), "[A] Reset".into()),
+                ("Horizontal Position (Offset X)".into(), format!("{} px", self.dcfg.offset_x)),
+                ("Vertical Position (Offset Y)".into(), format!("{} px", self.dcfg.offset_y)),
+                ("Viewport Width".into(), format!("{} px", if self.dcfg.width > 0 { self.dcfg.width } else { self.base_dims.0 })),
+                ("Viewport Height".into(), format!("{} px", if self.dcfg.height > 0 { self.dcfg.height } else { self.base_dims.1 })),
+                ("Reset to Auto / Match ES".into(), "[A] Reset".into()),
             ],
             SetupTab::Audio => vec![
                 ("Master Volume (Headphone)".into(), format!("{}%", self.audio_vol)),
-                ("Efek Suara Menu Launcher".into(), if self.cfg.sound_fx { "ON".into() } else { "OFF".into() }),
-                ("Pilihan Nada Klik Menu".into(), self.cfg.sfx_pack.label().into()),
-                ("Test Bunyi Efek Sekarang".into(), "[A] Putar".into()),
-                ("Re-Sync Audio / Bluetooth TWS".into(), "[A] Jalankan".into()),
-                ("PWM Anti-Desis (Idle Mute)".into(), if self.pwm_mute { "ON".into() } else { "OFF".into() }),
-                ("Reset Audio ke Default ES".into(), "[A] Reset 96%".into()),
+                ("Launcher Menu Sound FX".into(), if self.cfg.sound_fx { "ON".into() } else { "OFF".into() }),
+                ("Menu Click Sound Pack".into(), self.cfg.sfx_pack.label().into()),
+                ("Test Click Sound Effect".into(), "[A] Play".into()),
+                ("Re-Sync Audio / Bluetooth TWS".into(), "[A] Run Sync".into()),
+                ("PWM Anti-Hiss (Idle Mute)".into(), if self.pwm_mute { "ON".into() } else { "OFF".into() }),
+                ("Reset Audio to ES Default".into(), "[A] Reset 96%".into()),
             ],
         };
 
@@ -1419,7 +1419,7 @@ impl App {
         let foot = if !self.setup_notice.is_empty() {
             self.setup_notice.as_str()
         } else {
-            "[L1/R1] Ganti Tab   [L/R] Ubah Nilai   [A] Pilih   [B] Tutup"
+            "[L1/R1] Tab   [L/R] Adjust   [A] Select   [B] Close"
         };
         cv.fill_rect(mx + 2, my + mh - 24, mw - 4, 22, INK);
         cv.draw_text_in_rect(fs, mx + 8, my + mh - 24, mw - 16, 22, 10, true, HERO_GOLD, None, HAlign::Center, foot);
@@ -1448,7 +1448,7 @@ fn render_boot_selector(
         ),
         (
             "EMULATIONSTATION",
-            "Launcher Klasik RetroPie • Tema Standar",
+            "Classic RetroPie Frontend • Standard Full Theme",
             MUTED,
         ),
     ];
@@ -1486,8 +1486,8 @@ fn render_boot_selector(
 
     cv.draw_comic_panel(28, 232, 456, 36, CARD_DARK, HERO_GOLD, INK, 2);
     let msg = match secs_left {
-        Some(s) => format!("OTOMATIS MASUK DALAM {} DETIK  (TEKAN D-PAD UNTUK BATAL)", s),
-        None => "TIMER DIBATALKAN — TEKAN [A] ATAU [START] UNTUK MASUK".to_string(),
+        Some(s) => format!("AUTO-BOOTING IN {}s  (PRESS D-PAD TO CANCEL)", s),
+        None => "TIMER PAUSED — PRESS [A] OR [START] TO LAUNCH".to_string(),
     };
     cv.draw_text_in_rect(fs, 36, 234, 440, 32, 11, true, HERO_GOLD, None, HAlign::Center, &msg);
 }

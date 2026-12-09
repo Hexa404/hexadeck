@@ -1,6 +1,13 @@
 # HEXADECK — Fast Neo-Pop Rust Launcher for RetroPie Handhelds
 
-HEXADECK (`comic_launcher`) is a lightweight, zero-in-game-RAM game launcher and boot selector written in Rust for Raspberry Pi Zero 2 W handhelds running RetroPie (compatible with both PAL Composite TV-out and HDMI displays).
+## Overview & Purpose
+**HEXADECK** (`comic_launcher`) is a standalone, lightweight game launcher and dual-boot frontend written in Rust specifically for low-RAM single-board computers like the **Raspberry Pi Zero 2 W** running RetroPie. It replaces heavy desktop/OpenGL frontends during gameplay transitions while sharing your existing RetroPie ROM folders, `gamelist.xml` metadata, and scraped boxart seamlessly—making it effortless to switch back and forth with EmulationStation without duplicating a single ROM.
+
+## Key Advantages
+- **Maximum In-Game RAM (`0 MB` Launcher Overhead):** Unlike conventional frontends that stay resident in memory (~100+ MB on 512 MB devices), HEXADECK completely exits right before launching any emulator (`exit 42`), giving demanding consoles like N64, Dreamcast, and PS1 full breathing room.
+- **Zero-Flicker Hardware VSYNC Rendering:** Uses native Broadcom EGL + GLES2 (`libbrcmEGL.so` / `libbrcmGLESv2.so`) with double/triple-buffered VSYNC swaps, plus automatic fallbacks to DispmanX and scaled `/dev/fb0`—working out of the box on both **PAL Composite TV-out** and **720p/1080p HDMI** displays.
+- **Instant Responsiveness & Preloading:** Single-process Boot Selector preloads your entire RetroPie library on a background thread during the 4-second boot countdown, with non-blocking boxart decoding, cached system backdrops, and exclusive `EVIOCGRAB` GPIO input handling (zero stray terminal keystrokes).
+- **100% Original & Open-Source Safe:** Features a custom Neo-Pop visual identity, procedural hardware/console motifs, dynamically showcased favorite/top-played games, built-in synthesized PCM audio effects, and SIL Open Font License typography (`Bangers` & `Cabin-Bold`).
 
 ## Key Features
 - **Zero In-Game RAM Footprint:** Unloads completely before launching emulators, freeing ~100+ MB RAM on 512 MB devices compared to staying resident.
@@ -109,7 +116,7 @@ Reboot the Raspberry Pi (`sudo reboot`). You will immediately see the **HEXADECK
 
 ### 4. Display Compatibility (Composite & HDMI)
 - **Default (`es_match`):** Automatically scales `512x288` to match your active Raspberry Pi display output (both PAL Composite `678x542` and HDMI `1280x720` / `1920x1080`).
-- **Adjust anytime:** Press `[START]` -> **LAYAR** (`L1`/`R1`) to switch between `Auto / Match ES`, `Fit 16:9 (HDMI)`, `Full PAL (720x576)`, or fine-tune offsets/size live (`~/.config/hexadeck/display.json`).
+- **Adjust anytime:** Press `[START]` -> **SCREEN** (`L1`/`R1`) to switch between `Auto / Match ES`, `Fit 16:9 (HDMI)`, `Full PAL (720x576)`, or fine-tune offsets/size live (`~/.config/hexadeck/display.json`).
 
 ### 5. Self-Test Render Preview on PC
 ```bash

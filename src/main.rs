@@ -889,6 +889,9 @@ impl App {
         tmp.fill_halftone(0, 0, W as i32, H as i32, PAPER_CREAM, PAPER_DOT, 8);
         tmp.draw_comic_panel(8, 44, 238, 212, WHITE, INK, INK, 2);
         tmp.fill_halftone(10, 46, 234, 208, [242, 246, 250, 255], [224, 230, 238, 255], 8);
+        tmp.fill_diag_stripes(10, 186, 234, 68, [120, 136, 152, 14], 18, 5);
+        tmp.draw_circle_ring(204, 218, 42, 34, [100, 118, 136, 16]);
+        tmp.draw_circle_ring(204, 218, 26, 20, [100, 118, 136, 14]);
         tmp.fill_rect(0, 264, W as i32, 24, INK);
         tmp.fill_rect(0, 264, W as i32, 2, HERO_TEAL);
         tmp.draw_text_in_rect(
@@ -1098,6 +1101,12 @@ impl App {
         let st = style_for_system(&sys_name);
         let vis = self.visible_game_indices();
 
+        // Subtle low-opacity console watermark inside the game list background
+        let wm_accent = [st.accent[0], st.accent[1], st.accent[2], 36];
+        let wm_ink = [INK[0], INK[1], INK[2], 22];
+        let wm_light = [WHITE[0], WHITE[1], WHITE[2], 26];
+        cv.draw_console_motif(&sys_name, 204, 218, wm_accent, wm_ink, wm_light);
+
         // Top Bar: Console Badge + Stats Pill
         cv.draw_comic_panel(8, 8, 178, 28, st.accent, INK, INK, 2);
         let hdr_sys = sys_full.to_uppercase();
@@ -1173,44 +1182,6 @@ impl App {
                 let max_start = (vis.len() - max_rows) as i32;
                 let thumb_y = track_y + ((start as i32) * (track_h - thumb_h)) / max_start.max(1);
                 cv.fill_rect(track_x, thumb_y, 4, thumb_h, HERO_CORAL);
-            } else if vis.len() <= 5 {
-                // Fill unused bottom space on compact game lists with console ornament & summary card
-                let card_y = list_y + vis.len() as i32 * row_h + 10;
-                let card_h = 248 - card_y;
-                if card_h >= 54 {
-                    let sys_ref = &self.systems[self.sys_idx];
-                    let total_plays: u32 = sys_ref.games.iter().map(|g| g.playcount).sum();
-                    let total_favs = sys_ref.games.iter().filter(|g| g.favorite).count();
-                    cv.draw_comic_panel(14, card_y, 226, card_h, STRIP_BG, INK, INK, 0);
-                    cv.fill_halftone(16, card_y + 2, 222, card_h - 4, STRIP_BG, STRIP_DOT, 7);
-                    cv.draw_console_motif(&sys_name, 46, card_y + card_h / 2, st.accent, INK, WHITE);
-                    cv.draw_text_in_rect(
-                        fs,
-                        78,
-                        card_y + card_h / 2 - 18,
-                        154,
-                        18,
-                        11,
-                        true,
-                        INK,
-                        None,
-                        HAlign::Left,
-                        st.badge,
-                    );
-                    cv.draw_text_in_rect(
-                        fs,
-                        78,
-                        card_y + card_h / 2 + 2,
-                        154,
-                        16,
-                        10,
-                        false,
-                        CARD_MID,
-                        None,
-                        HAlign::Left,
-                        &format!("Plays: {}x  |  {} Fav", total_plays, total_favs),
-                    );
-                }
             }
         }
 

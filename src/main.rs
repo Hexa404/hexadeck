@@ -969,27 +969,28 @@ impl App {
         let aud_badge = format!("{} {}% | {}", self.audio_out, self.audio_vol, self.stats_cache);
         cv.draw_text_in_rect(fs, 244, 10, 254, 24, 11, false, HERO_GOLD, None, HAlign::Center, &aud_badge);
 
-        // Left Main Console Card inside Hero Stage
-        cv.draw_comic_panel(22, 58, 330, 126, CARD_DARK, INK, INK, 3);
-        cv.fill_rect(24, 60, 10, 122, st.accent);
+        // Left Main Console Card inside Hero Stage (with procedural hardware motif ornament)
+        cv.draw_comic_panel(20, 54, 258, 134, CARD_DARK, INK, INK, 3);
+        cv.fill_rect(22, 56, 8, 130, st.accent);
 
-        cv.draw_comic_panel(44, 68, 156, 20, st.accent, INK, INK, 0);
-        cv.draw_text_in_rect(fs, 46, 69, 152, 18, 11, true, INK, None, HAlign::Center, st.badge);
+        cv.draw_comic_panel(38, 64, 148, 20, st.accent, INK, INK, 0);
+        cv.draw_text_in_rect(fs, 40, 65, 144, 18, 11, true, INK, None, HAlign::Center, st.badge);
+        cv.draw_console_motif(&cur_name, 238, 76, st.accent, INK, WHITE);
 
         let title_upper = cur_full.to_uppercase();
-        let title_sz = if fs.measure_width(true, 24, &title_upper) <= 292 {
-            24
-        } else if fs.measure_width(true, 20, &title_upper) <= 292 {
-            20
+        let title_sz = if fs.measure_width(true, 23, &title_upper) <= 228 {
+            23
+        } else if fs.measure_width(true, 19, &title_upper) <= 228 {
+            19
         } else {
-            16
+            15
         };
         cv.draw_text_in_rect(
             fs,
-            44,
+            38,
             96,
-            296,
-            42,
+            230,
+            44,
             title_sz,
             true,
             WHITE,
@@ -998,30 +999,63 @@ impl App {
             &title_upper,
         );
 
-        cv.draw_comic_panel(44, 148, 294, 24, CARD_MID, INK, INK, 0);
-        let stats_line = format!("{} GAMES TERSEDIA   |   {} FAVORIT", game_cnt, fav_cnt);
-        cv.draw_text_in_rect(fs, 52, 149, 278, 22, 11, false, HERO_GOLD, None, HAlign::Left, &stats_line);
+        cv.draw_comic_panel(38, 152, 228, 24, CARD_MID, INK, INK, 0);
+        let stats_line = format!("{} GAMES  |  {} FAVORIT  |  [A] BUKA", game_cnt, fav_cnt);
+        cv.draw_text_in_rect(fs, 44, 153, 216, 22, 10, false, HERO_GOLD, None, HAlign::Center, &stats_line);
 
-        // Right Action Panel inside Hero Stage
-        cv.draw_comic_panel(364, 58, 126, 126, WHITE, INK, INK, 3);
-        cv.fill_rect(366, 60, 122, 24, st.accent);
-        cv.fill_rect(366, 84, 122, 2, INK);
-        cv.draw_text_in_rect(
-            fs,
-            368,
-            61,
-            118,
-            22,
-            13,
-            true,
-            INK,
-            None,
-            HAlign::Center,
-            &cur_name.to_uppercase(),
-        );
-        cv.draw_starburst(427, 124, 25, 16, 9, HERO_CORAL, INK);
-        cv.draw_text_in_rect(fs, 402, 108, 50, 32, 13, true, WHITE, Some(INK), HAlign::Center, "PLAY!");
-        cv.draw_text_in_rect(fs, 368, 158, 118, 20, 10, false, INK, None, HAlign::Center, "TEKAN [A] MASUK");
+        // Right Featured Games Visual Showcase Panel (fills area with real/top console games + boxart!)
+        cv.draw_comic_panel(286, 54, 206, 134, WHITE, INK, INK, 3);
+        cv.fill_rect(288, 56, 202, 22, st.accent);
+        cv.fill_rect(288, 78, 202, 2, INK);
+        cv.draw_text_in_rect(fs, 294, 57, 126, 20, 11, true, INK, None, HAlign::Left, "HIGHLIGHT GAMES");
+        cv.draw_comic_panel(424, 59, 60, 16, HERO_CORAL, INK, INK, 0);
+        cv.draw_text_in_rect(fs, 425, 59, 58, 16, 10, true, WHITE, None, HAlign::Center, "[A] PLAY");
+
+        let mut ranked: Vec<(bool, u32, usize)> = self.systems[self.sys_idx]
+            .games
+            .iter()
+            .enumerate()
+            .map(|(idx, g)| (g.favorite, g.playcount, idx))
+            .collect();
+        ranked.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)).then_with(|| a.2.cmp(&b.2)));
+        let top_games: Vec<GameEntry> = ranked
+            .into_iter()
+            .take(2)
+            .map(|(_, _, idx)| self.systems[self.sys_idx].games[idx].clone())
+            .collect();
+
+        if top_games.is_empty() {
+            cv.draw_console_motif(&cur_name, 389, 122, st.accent, INK, PAPER_CREAM);
+            cv.draw_text_in_rect(fs, 296, 152, 186, 22, 11, false, MUTED, None, HAlign::Center, "BELUM ADA GAME");
+        } else {
+            for (gi, fg) in top_games.iter().enumerate() {
+                let ry = 85 + gi as i32 * 49;
+                let card_bg = if gi == 0 { CARD_DARK } else { CARD_MID };
+                cv.draw_comic_panel(294, ry, 190, 44, card_bg, INK, INK, 1);
+
+                // Mini visual boxart or procedural media card
+                cv.fill_rect(297, ry + 3, 40, 38, INK);
+                if let Some(art) = self.assets.get_boxart_async(fg.image_path.as_deref()) {
+                    cv.blit_fit_in_rect(art, 298, ry + 4, 38, 36);
+                } else {
+                    cv.fill_halftone(298, ry + 4, 38, 36, st.bg, st.dot, 5);
+                    cv.fill_rect(301, ry + 8, 32, 6, if gi == 0 { HERO_GOLD } else { st.accent });
+                    cv.fill_rect(303, ry + 18, 28, 16, WHITE);
+                    cv.draw_text_in_rect(fs, 304, ry + 18, 26, 16, 10, true, INK, None, HAlign::Center, &cur_name.to_uppercase());
+                }
+
+                let tcol = if gi == 0 { HERO_GOLD } else { WHITE };
+                cv.draw_text_in_rect(fs, 342, ry + 4, 136, 18, 11, true, tcol, None, HAlign::Left, &fg.title);
+                let sub = if !fg.genre.is_empty() {
+                    format!("{}  |  {}x main", fg.genre, fg.playcount)
+                } else if fg.favorite {
+                    format!("Favorit  |  {}x main", fg.playcount)
+                } else {
+                    format!("Siap Main  |  {}x main", fg.playcount)
+                };
+                cv.draw_text_in_rect(fs, 342, ry + 23, 136, 16, 10, false, st.accent, None, HAlign::Left, &sub);
+            }
+        }
 
         // Bottom Console Carousel Dock (5-slot interactive neighbor view)
         cv.draw_text_in_rect(fs, 12, 212, 18, 38, 14, true, INK, None, HAlign::Center, "<");
@@ -1139,6 +1173,59 @@ impl App {
                 let max_start = (vis.len() - max_rows) as i32;
                 let thumb_y = track_y + ((start as i32) * (track_h - thumb_h)) / max_start.max(1);
                 cv.fill_rect(track_x, thumb_y, 4, thumb_h, HERO_CORAL);
+            } else if vis.len() <= 5 {
+                // Fill unused bottom space on compact game lists with console ornament & summary card
+                let card_y = list_y + vis.len() as i32 * row_h + 10;
+                let card_h = 248 - card_y;
+                if card_h >= 54 {
+                    let sys_ref = &self.systems[self.sys_idx];
+                    let total_plays: u32 = sys_ref.games.iter().map(|g| g.playcount).sum();
+                    let total_favs = sys_ref.games.iter().filter(|g| g.favorite).count();
+                    cv.draw_comic_panel(14, card_y, 226, card_h, STRIP_BG, INK, INK, 0);
+                    cv.fill_halftone(16, card_y + 2, 222, card_h - 4, STRIP_BG, STRIP_DOT, 7);
+                    cv.draw_console_motif(&sys_name, 46, card_y + card_h / 2, st.accent, INK, WHITE);
+                    cv.draw_text_in_rect(
+                        fs,
+                        78,
+                        card_y + 8,
+                        154,
+                        18,
+                        11,
+                        true,
+                        INK,
+                        None,
+                        HAlign::Left,
+                        st.badge,
+                    );
+                    cv.draw_text_in_rect(
+                        fs,
+                        78,
+                        card_y + 28,
+                        154,
+                        16,
+                        10,
+                        false,
+                        CARD_MID,
+                        None,
+                        HAlign::Left,
+                        &format!("Total: {}x main  |  {} Fav", total_plays, total_favs),
+                    );
+                    if card_h >= 72 {
+                        cv.draw_text_in_rect(
+                            fs,
+                            78,
+                            card_y + 48,
+                            154,
+                            16,
+                            10,
+                            false,
+                            HERO_CORAL,
+                            None,
+                            HAlign::Left,
+                            "[X] Toggle Fav  [Y] Filter",
+                        );
+                    }
+                }
             }
         }
 
@@ -1150,10 +1237,12 @@ impl App {
                 cv.blit_centered(art, 342, 105, 255);
             } else {
                 cv.fill_halftone(258, 48, 168, 114, CARD_DARK, CARD_MID, 7);
-                cv.draw_starburst(342, 97, 26, 16, 10, st.accent, INK);
-                cv.draw_text_in_rect(fs, 314, 83, 56, 28, 13, true, INK, None, HAlign::Center, &sys_name.to_uppercase());
-                let lbl = if g.image_path.is_some() { "MEMUAT BOXART..." } else { "TANPA BOXART" };
-                cv.draw_text_in_rect(fs, 262, 132, 160, 20, 10, false, MUTED, None, HAlign::Center, lbl);
+                cv.fill_diag_stripes(258, 48, 168, 114, [255, 255, 255, 14], 16, 4);
+                cv.draw_console_motif(&sys_name, 342, 86, st.accent, INK, WHITE);
+                cv.draw_comic_panel(270, 114, 144, 24, st.accent, INK, INK, 0);
+                cv.draw_text_in_rect(fs, 274, 115, 136, 22, 11, true, INK, None, HAlign::Center, &g.title);
+                let lbl = if g.image_path.is_some() { "MEMUAT BOXART..." } else { "HEXADECK ARTWORK" };
+                cv.draw_text_in_rect(fs, 262, 142, 160, 16, 9, false, MUTED, None, HAlign::Center, lbl);
             }
 
             // Favorite Card
@@ -1371,6 +1460,9 @@ fn render_boot_selector(
         cv.draw_comic_panel(28, cy, 456, 64, fill, if active { HERO_GOLD } else { INK }, INK, 4);
         cv.fill_rect(30, cy + 2, 12, 60, *badge_col);
 
+        let motif_sys = if idx == 0 { "gba" } else { "arcade" };
+        cv.draw_console_motif(motif_sys, 68, cy + 32, *badge_col, INK, WHITE);
+
         if active {
             cv.draw_starburst(452, cy + 32, 20, 13, 9, HERO_CORAL, INK);
             cv.draw_text_in_rect(fs, 434, cy + 16, 36, 32, 10, true, WHITE, Some(INK), HAlign::Center, "PICK");
@@ -1378,9 +1470,9 @@ fn render_boot_selector(
 
         cv.draw_text_in_rect(
             fs,
-            54,
+            98,
             cy + 8,
-            370,
+            326,
             26,
             18,
             true,
@@ -1389,7 +1481,7 @@ fn render_boot_selector(
             HAlign::Left,
             title,
         );
-        cv.draw_text_in_rect(fs, 54, cy + 36, 370, 20, 11, false, CARD_DARK, None, HAlign::Left, sub);
+        cv.draw_text_in_rect(fs, 98, cy + 36, 326, 20, 11, false, CARD_DARK, None, HAlign::Left, sub);
     }
 
     cv.draw_comic_panel(28, 232, 456, 36, CARD_DARK, HERO_GOLD, INK, 2);

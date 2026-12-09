@@ -496,6 +496,140 @@ impl Canvas {
         self.blit_sprite(sp, cx - sp.w as i32 / 2, cy - sp.h as i32 / 2, alpha_mul);
     }
 
+    /// Downscales `sp` proportionally into `[rx, ry, rw, rh]` without allocating.
+    pub fn blit_fit_in_rect(&mut self, sp: &Sprite, rx: i32, ry: i32, rw: i32, rh: i32) {
+        if sp.w == 0 || sp.h == 0 || rw <= 0 || rh <= 0 {
+            return;
+        }
+        let sw = sp.w as i32;
+        let sh = sp.h as i32;
+        let (tw, th) = if sw * rh >= sh * rw {
+            (rw, ((sh * rw) / sw).max(1))
+        } else {
+            (((sw * rh) / sh).max(1), rh)
+        };
+        let ox = rx + (rw - tw) / 2;
+        let oy = ry + (rh - th) / 2;
+        for dy in 0..th {
+            let sy = ((dy * sh) / th).clamp(0, sh - 1) as usize;
+            let ty = oy + dy;
+            for dx in 0..tw {
+                let sx = ((dx * sw) / tw).clamp(0, sw - 1) as usize;
+                let s_idx = (sy * sp.w as usize + sx) * 4;
+                let sa = sp.bgra[s_idx + 3];
+                if sa > 16 {
+                    self.blend_px(
+                        ox + dx,
+                        ty,
+                        [sp.bgra[s_idx], sp.bgra[s_idx + 1], sp.bgra[s_idx + 2], 255],
+                        sa,
+                    );
+                }
+            }
+        }
+    }
+
+    pub fn fill_circle(&mut self, cx: i32, cy: i32, r: i32, c: [u8; 4]) {
+        let r2 = r * r;
+        for dy in -r..=r {
+            for dx in -r..=r {
+                if dx * dx + dy * dy <= r2 {
+                    self.blend_px(cx + dx, cy + dy, c, c[3]);
+                }
+            }
+        }
+    }
+
+    pub fn draw_circle_ring(&mut self, cx: i32, cy: i32, r_out: i32, r_in: i32, c: [u8; 4]) {
+        let ro2 = r_out * r_out;
+        let ri2 = r_in * r_in;
+        for dy in -r_out..=r_out {
+            for dx in -r_out..=r_out {
+                let d2 = dx * dx + dy * dy;
+                if d2 <= ro2 && d2 >= ri2 {
+                    self.blend_px(cx + dx, cy + dy, c, c[3]);
+                }
+            }
+        }
+    }
+
+    pub fn fill_diag_stripes(&mut self, rx: i32, ry: i32, rw: i32, rh: i32, c: [u8; 4], period: i32, thickness: i32) {
+        let p = period.max(4);
+        let x0 = rx.max(0);
+        let y0 = ry.max(0);
+        let x1 = (rx + rw).min(W as i32);
+        let y1 = (ry + rh).min(H as i32);
+        for py in y0..y1 {
+            for px in x0..x1 {
+                if (px + py).rem_euclid(p) < thickness {
+                    self.blend_px(px, py, c, c[3]);
+                }
+            }
+        }
+    }
+
+    /// Procedural Neo-Pop console & media motif centered at `(cx, cy)` (zero third-party logos).
+    pub fn draw_console_motif(&mut self, sys_name: &str, cx: i32, cy: i32, accent: [u8; 4], ink: [u8; 4], light: [u8; 4]) {
+        match sys_name {
+            "gba" | "gb" | "gbc" | "gamegear" | "ngp" | "ngpc" | "wonderswan" | "wonderswancolor" => {
+                // Pocket handheld silhouette
+                self.draw_comic_panel(cx - 21, cy - 12, 42, 24, accent, ink, ink, 2);
+                self.fill_rect(cx - 10, cy - 8, 20, 15, ink);
+                self.fill_rect(cx - 8, cy - 6, 16, 11, light);
+                // Left D-pad + Right A/B dots
+                self.fill_rect(cx - 17, cy - 3, 2, 6, ink);
+                self.fill_rect(cx - 19, cy - 1, 6, 2, ink);
+                self.fill_rect(cx + 13, cy + 1, 3, 3, ink);
+                self.fill_rect(cx + 16, cy - 3, 3, 3, ink);
+            }
+            "psx" | "segacd" | "dreamcast" | "pcengine" => {
+                // Optical Disc Jewel Icon
+                self.fill_circle(cx + 2, cy + 2, 16, ink);
+                self.fill_circle(cx, cy, 16, light);
+                self.draw_circle_ring(cx, cy, 16, 14, ink);
+                self.fill_circle(cx, cy, 13, accent);
+                self.fill_circle(cx, cy, 6, light);
+                self.draw_circle_ring(cx, cy, 6, 4, ink);
+                self.fill_circle(cx, cy, 3, ink);
+            }
+            "arcade" | "fba" | "neogeo" | "mame-libretro" | "mame-advmame" | "mame-mame4all" => {
+                // Coin-Op Joystick & Action Buttons
+                self.draw_comic_panel(cx - 20, cy - 4, 40, 18, ink, accent, ink, 2);
+                self.fill_rect(cx - 11, cy - 12, 3, 10, light);
+                self.fill_circle(cx - 10, cy - 14, 5, [92, 86, 255, 255]);
+                self.draw_circle_ring(cx - 10, cy - 14, 5, 4, ink);
+                self.fill_circle(cx + 3, cy + 4, 3, accent);
+                self.fill_circle(cx + 11, cy + 2, 3, light);
+            }
+            "ports" => {
+                // App / Native Code Window
+                self.draw_comic_panel(cx - 18, cy - 13, 36, 26, ink, accent, ink, 2);
+                self.fill_rect(cx - 16, cy - 11, 32, 6, accent);
+                self.fill_rect(cx - 14, cy - 9, 2, 2, ink);
+                self.fill_rect(cx - 10, cy - 9, 2, 2, ink);
+                self.draw_line(cx - 11, cy, cx - 5, cy + 4, light);
+                self.draw_line(cx - 5, cy + 4, cx - 11, cy + 8, light);
+                self.fill_rect(cx - 2, cy + 7, 10, 2, accent);
+            }
+            "retropie" => {
+                // System Gear Badge
+                self.fill_circle(cx + 2, cy + 2, 14, ink);
+                self.fill_circle(cx, cy, 14, accent);
+                self.draw_circle_ring(cx, cy, 14, 12, ink);
+                self.fill_circle(cx, cy, 6, ink);
+                self.fill_circle(cx, cy, 3, light);
+            }
+            _ => {
+                // Retro Game Cartridge + Label
+                self.draw_comic_panel(cx - 16, cy - 14, 32, 28, light, ink, ink, 2);
+                self.fill_rect(cx - 16, cy - 14, 32, 4, ink);
+                self.fill_rect(cx - 11, cy - 6, 22, 14, accent);
+                self.draw_rect_thick(cx - 11, cy - 6, 22, 14, 1, ink);
+                self.fill_rect(cx - 9, cy + 10, 18, 2, ink);
+            }
+        }
+    }
+
     pub fn draw_text_at_baseline(
         &mut self,
         fs: &mut FontStore,

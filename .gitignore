@@ -6,5 +6,6 @@ tools/*.pdb
 selftest_out/
 *.log
 *.png
+!docs/screenshots/*.png
 .DS_Store
 Thumbs.db

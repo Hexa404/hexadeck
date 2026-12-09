@@ -3,6 +3,16 @@
 ## Overview & Purpose
 **HEXADECK** (`comic_launcher`) is a standalone, lightweight game launcher and dual-boot frontend written in Rust specifically for low-RAM single-board computers like the **Raspberry Pi Zero 2 W** running RetroPie. It replaces heavy desktop/OpenGL frontends during gameplay transitions while sharing your existing RetroPie ROM folders, `gamelist.xml` metadata, and scraped boxart seamlessly—making it effortless to switch back and forth with EmulationStation without duplicating a single ROM.
 
+## Screenshots
+
+| Boot Selector | System Deck | Game Library |
+| :---: | :---: | :---: |
+| ![Boot Selector](docs/screenshots/01_boot_selector.png) | ![System Deck](docs/screenshots/02_console_deck.png) | ![Game Library](docs/screenshots/03_game_library.png) |
+
+| Setup — General | Setup — Screen Calibration | Setup — Audio Control |
+| :---: | :---: | :---: |
+| ![Setup General](docs/screenshots/04_setup_general.png) | ![Setup Screen](docs/screenshots/05_setup_screen.png) | ![Setup Audio](docs/screenshots/06_setup_audio.png) |
+
 ## Key Advantages
 - **Maximum In-Game RAM (`0 MB` Launcher Overhead):** Unlike conventional frontends that stay resident in memory (~100+ MB on 512 MB devices), HEXADECK completely exits right before launching any emulator (`exit 42`), giving demanding consoles like N64, Dreamcast, and PS1 full breathing room.
 - **Zero-Flicker Hardware VSYNC Rendering:** Uses native Broadcom EGL + GLES2 (`libbrcmEGL.so` / `libbrcmGLESv2.so`) with double/triple-buffered VSYNC swaps, plus automatic fallbacks to DispmanX and scaled `/dev/fb0`—working out of the box on both **PAL Composite TV-out** and **720p/1080p HDMI** displays.

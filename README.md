@@ -3,7 +3,7 @@
 > **Lightweight RetroPie frontend and game launcher for Raspberry Pi Zero 2 W and low-RAM SBC handhelds.** Built in pure Rust with hardware-VSYNC Broadcom EGL / DispmanX rendering, shared EmulationStation ROM/boxart metadata, and **0 MB in-game RAM overhead**.
 
 ## Overview & Purpose
-**HEXADECK** (`comic_launcher`) is a standalone, ultra-lightweight RetroPie launcher and dual-boot frontend written in Rust specifically for low-RAM single-board computers like the **Raspberry Pi Zero 2 W**, **Raspberry Pi 3/4**, and DIY RetroPie pocket consoles. If you are looking for a **lightweight EmulationStation alternative** that keeps N64, Dreamcast, PlayStation 1 (PS1), PSP, and arcade ports running smoothly without a resident ~100 MB GUI stealing memory, HEXADECK exits completely before launching every emulator (`exit 42`) while sharing 100% of your existing RetroPie ROM folders, `gamelist.xml`, and scraped boxart.
+**HEXADECK** (`hexadeck`) is a standalone, ultra-lightweight RetroPie launcher and dual-boot frontend written in Rust specifically for low-RAM single-board computers like the **Raspberry Pi Zero 2 W**, **Raspberry Pi 3/4**, and DIY RetroPie pocket consoles. If you are looking for a **lightweight EmulationStation alternative** that keeps N64, Dreamcast, PlayStation 1 (PS1), PSP, and arcade ports running smoothly without a resident ~100 MB GUI stealing memory, HEXADECK exits completely before launching every emulator (`exit 42`) while sharing 100% of your existing RetroPie ROM folders, `gamelist.xml`, and scraped boxart.
 
 ## Why Choose HEXADECK vs EmulationStation?
 
@@ -58,14 +58,14 @@ cargo build --release --target armv7-unknown-linux-gnueabihf
 ```
 
 ### 2. Install Binary & Wrapper Script
-Copy the compiled binary to `/opt/comic_launcher/`:
+Copy the compiled binary to `/opt/hexadeck/`:
 ```bash
-sudo mkdir -p /opt/comic_launcher
-sudo cp target/release/comic_launcher /opt/comic_launcher/comic_launcher
-sudo chmod +x /opt/comic_launcher/comic_launcher
+sudo mkdir -p /opt/hexadeck
+sudo cp target/release/hexadeck /opt/hexadeck/hexadeck
+sudo chmod +x /opt/hexadeck/hexadeck
 ```
 
-Create `/opt/comic_launcher/run_launcher.sh`:
+Create `/opt/hexadeck/run_hexadeck.sh`:
 ```bash
 #!/bin/bash
 export HOME=/home/pi
@@ -73,7 +73,7 @@ tput civis 2>/dev/null || true
 stty -echo 2>/dev/null || true
 
 first_boot=1
-mode="comic"
+mode="hexadeck"
 
 while true; do
     if [ "$mode" = "es" ]; then
@@ -82,26 +82,26 @@ while true; do
         emulationstation
         stty -echo 2>/dev/null || true
         tput civis 2>/dev/null || true
-        if [ -f /tmp/switch_to_comic ]; then
-            rm -f /tmp/switch_to_comic
-            mode="comic"
+        if [ -f /tmp/switch_to_hexadeck ]; then
+            rm -f /tmp/switch_to_hexadeck
+            mode="hexadeck"
             continue
         fi
         break
     fi
 
-    rm -f /tmp/comic_next_cmd
+    rm -f /tmp/hexadeck_next_cmd
     if [ "$first_boot" -eq 1 ]; then
         first_boot=0
-        /opt/comic_launcher/comic_launcher --boot-and-run
+        /opt/hexadeck/hexadeck --boot-and-run
     else
-        /opt/comic_launcher/comic_launcher
+        /opt/hexadeck/hexadeck
     fi
     rc=$?
 
-    if [ "$rc" -eq 42 ] && [ -s /tmp/comic_next_cmd ]; then
-        cmd=$(cat /tmp/comic_next_cmd)
-        rm -f /tmp/comic_next_cmd
+    if [ "$rc" -eq 42 ] && [ -s /tmp/hexadeck_next_cmd ]; then
+        cmd=$(cat /tmp/hexadeck_next_cmd)
+        rm -f /tmp/hexadeck_next_cmd
         stty echo 2>/dev/null || true
         eval "$cmd"
         stty -echo 2>/dev/null || true
@@ -126,13 +126,13 @@ tput cnorm 2>/dev/null || true
 ```
 Make it executable:
 ```bash
-sudo chmod +x /opt/comic_launcher/run_launcher.sh
+sudo chmod +x /opt/hexadeck/run_hexadeck.sh
 ```
 
 ### 3. Enable on Boot (RetroPie Autostart)
 Replace or update `/opt/retropie/configs/all/autostart.sh`:
 ```bash
-echo '/opt/comic_launcher/run_launcher.sh #auto' | sudo tee /opt/retropie/configs/all/autostart.sh
+echo '/opt/hexadeck/run_hexadeck.sh #auto' | sudo tee /opt/retropie/configs/all/autostart.sh
 ```
 Reboot the Raspberry Pi (`sudo reboot`). You will immediately see the **HEXADECK Boot Selector**.
 

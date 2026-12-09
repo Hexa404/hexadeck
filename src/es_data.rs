@@ -294,7 +294,7 @@ pub fn build_launch_command(sys: &SystemDef, game: &GameEntry) -> String {
     sys.command.replace("%ROM%", &rom_quoted)
 }
 
-/// Persists favorite toggle cleanly in ES gamelist.xml so ES & Comic Launcher stay in sync.
+/// Persists favorite toggle cleanly in ES gamelist.xml so ES & HEXADECK stay in sync.
 pub fn toggle_favorite_in_gamelist(sys: &SystemDef, game: &mut GameEntry) {
     game.favorite = !game.favorite;
     let gl_path = home_dir()

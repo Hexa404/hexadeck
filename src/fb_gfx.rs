@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 pub const W: usize = 512;
 pub const H: usize = 288;
 
-static FONT_COMIC_BYTES: &[u8] = include_bytes!("../assets/fonts/Bangers-Regular.ttf");
+static FONT_DISPLAY_BYTES: &[u8] = include_bytes!("../assets/fonts/Bangers-Regular.ttf");
 static FONT_BODY_BYTES: &[u8] = include_bytes!("../assets/fonts/Cabin-Bold.ttf");
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -84,7 +84,7 @@ pub enum HAlign {
 }
 
 pub struct FontStore {
-    pub comic: Font,
+    pub display: Font,
     pub body: Font,
     cache: HashMap<(bool, u16, char), (fontdue::Metrics, Vec<u8>)>,
     cap_mid_cache: HashMap<(bool, u16), i32>,
@@ -92,39 +92,39 @@ pub struct FontStore {
 
 impl FontStore {
     pub fn new() -> Self {
-        let comic = Font::from_bytes(FONT_COMIC_BYTES, FontSettings::default()).expect("Bangers");
+        let display = Font::from_bytes(FONT_DISPLAY_BYTES, FontSettings::default()).expect("Bangers");
         let body = Font::from_bytes(FONT_BODY_BYTES, FontSettings::default()).expect("Cabin-Bold");
         Self {
-            comic,
+            display,
             body,
             cache: HashMap::with_capacity(512),
             cap_mid_cache: HashMap::with_capacity(32),
         }
     }
 
-    pub fn glyph(&mut self, comic: bool, size: u16, ch: char) -> &(fontdue::Metrics, Vec<u8>) {
-        self.cache.entry((comic, size, ch)).or_insert_with(|| {
-            let f = if comic { &self.comic } else { &self.body };
+    pub fn glyph(&mut self, is_display: bool, size: u16, ch: char) -> &(fontdue::Metrics, Vec<u8>) {
+        self.cache.entry((is_display, size, ch)).or_insert_with(|| {
+            let f = if is_display { &self.display } else { &self.body };
             f.rasterize(ch, size as f32)
         })
     }
 
-    pub fn measure_width(&mut self, comic: bool, size: u16, text: &str) -> i32 {
+    pub fn measure_width(&mut self, is_display: bool, size: u16, text: &str) -> i32 {
         let mut w = 0.0f32;
         for ch in text.chars() {
-            let (m, _) = self.glyph(comic, size, ch);
+            let (m, _) = self.glyph(is_display, size, ch);
             w += m.advance_width;
         }
         w.round() as i32
     }
 
     /// Returns `(ink_left, ink_right)` relative to `x = 0` for pixel-accurate visual centering.
-    pub fn measure_ink_x(&mut self, comic: bool, size: u16, text: &str) -> (i32, i32) {
+    pub fn measure_ink_x(&mut self, is_display: bool, size: u16, text: &str) -> (i32, i32) {
         let mut cx = 0i32;
         let mut min_x = i32::MAX;
         let mut max_x = i32::MIN;
         for ch in text.chars() {
-            let (m, _) = self.glyph(comic, size, ch);
+            let (m, _) = self.glyph(is_display, size, ch);
             if m.width > 0 && m.height > 0 {
                 min_x = min_x.min(cx + m.xmin);
                 max_x = max_x.max(cx + m.xmin + m.width as i32);
@@ -140,14 +140,14 @@ impl FontStore {
 
     /// Visual vertical midpoint offset relative to baseline `0` for uppercase cap-height (`"HMX0"`).
     /// Using cap-height keeps sibling buttons/labels aligned on a shared baseline.
-    pub fn cap_mid_offset(&mut self, comic: bool, size: u16) -> i32 {
-        if let Some(&v) = self.cap_mid_cache.get(&(comic, size)) {
+    pub fn cap_mid_offset(&mut self, is_display: bool, size: u16) -> i32 {
+        if let Some(&v) = self.cap_mid_cache.get(&(is_display, size)) {
             return v;
         }
         let mut min_y = i32::MAX;
         let mut max_y = i32::MIN;
         for ch in ['H', 'M', 'X', '0'] {
-            let (m, _) = self.glyph(comic, size, ch);
+            let (m, _) = self.glyph(is_display, size, ch);
             if m.height > 0 {
                 let top = -(m.ymin + m.height as i32);
                 let bot = -m.ymin;
@@ -160,12 +160,12 @@ impl FontStore {
         } else {
             (min_y + max_y) / 2
         };
-        self.cap_mid_cache.insert((comic, size), mid);
+        self.cap_mid_cache.insert((is_display, size), mid);
         mid
     }
 
     /// Wraps `text` cleanly by measured pixel width rather than guessed char counts.
-    pub fn wrap_lines(&mut self, comic: bool, size: u16, text: &str, max_px: i32, max_lines: usize) -> Vec<String> {
+    pub fn wrap_lines(&mut self, is_display: bool, size: u16, text: &str, max_px: i32, max_lines: usize) -> Vec<String> {
         let mut lines = Vec::new();
         let mut cur = String::new();
         for w in text.split_whitespace() {
@@ -174,7 +174,7 @@ impl FontStore {
             } else {
                 format!("{} {}", cur, w)
             };
-            if self.measure_width(comic, size, &cand) > max_px && !cur.is_empty() {
+            if self.measure_width(is_display, size, &cand) > max_px && !cur.is_empty() {
                 lines.push(cur);
                 cur = w.to_string();
                 if lines.len() >= max_lines {
@@ -337,7 +337,7 @@ impl Canvas {
         self.fill_rect(x + w - t, y, t, h, c);
     }
 
-    /// Procedural Ben-Day comic halftone dot fill inside `[x, y, w, h]`.
+    /// Procedural Neo-Pop halftone dot fill inside `[x, y, w, h]`.
     pub fn fill_halftone(&mut self, x: i32, y: i32, w: i32, h: i32, bg: [u8; 4], dot: [u8; 4], step: i32) {
         self.fill_rect(x, y, w, h, bg);
         let s = step.max(4);
@@ -362,7 +362,7 @@ impl Canvas {
         }
     }
 
-    /// Draws comic manga speed-burst wedge rays clipped to `[rx, ry, rw, rh]`.
+    /// Draws Neo-Pop radial speed-burst wedge rays clipped to `[rx, ry, rw, rh]`.
     pub fn fill_speed_rays(
         &mut self,
         rx: i32,
@@ -392,7 +392,7 @@ impl Canvas {
         }
     }
 
-    pub fn draw_comic_panel(&mut self, x: i32, y: i32, w: i32, h: i32, fill: [u8; 4], border: [u8; 4], ink: [u8; 4], shadow: i32) {
+    pub fn draw_panel(&mut self, x: i32, y: i32, w: i32, h: i32, fill: [u8; 4], border: [u8; 4], ink: [u8; 4], shadow: i32) {
         if shadow > 0 {
             self.fill_rect(x + shadow, y + shadow, w, h, ink);
         }
@@ -573,7 +573,7 @@ impl Canvas {
         match sys_name {
             "gba" | "gb" | "gbc" | "gamegear" | "ngp" | "ngpc" | "wonderswan" | "wonderswancolor" => {
                 // Pocket handheld silhouette
-                self.draw_comic_panel(cx - 21, cy - 12, 42, 24, accent, ink, ink, 2);
+                self.draw_panel(cx - 21, cy - 12, 42, 24, accent, ink, ink, 2);
                 self.fill_rect(cx - 10, cy - 8, 20, 15, ink);
                 self.fill_rect(cx - 8, cy - 6, 16, 11, light);
                 // Left D-pad + Right A/B dots
@@ -594,7 +594,7 @@ impl Canvas {
             }
             "arcade" | "fba" | "neogeo" | "mame-libretro" | "mame-advmame" | "mame-mame4all" => {
                 // Coin-Op Joystick & Action Buttons
-                self.draw_comic_panel(cx - 20, cy - 4, 40, 18, ink, accent, ink, 2);
+                self.draw_panel(cx - 20, cy - 4, 40, 18, ink, accent, ink, 2);
                 self.fill_rect(cx - 11, cy - 12, 3, 10, light);
                 self.fill_circle(cx - 10, cy - 14, 5, [92, 86, 255, 255]);
                 self.draw_circle_ring(cx - 10, cy - 14, 5, 4, ink);
@@ -603,7 +603,7 @@ impl Canvas {
             }
             "ports" => {
                 // App / Native Code Window
-                self.draw_comic_panel(cx - 18, cy - 13, 36, 26, ink, accent, ink, 2);
+                self.draw_panel(cx - 18, cy - 13, 36, 26, ink, accent, ink, 2);
                 self.fill_rect(cx - 16, cy - 11, 32, 6, accent);
                 self.fill_rect(cx - 14, cy - 9, 2, 2, ink);
                 self.fill_rect(cx - 10, cy - 9, 2, 2, ink);
@@ -621,7 +621,7 @@ impl Canvas {
             }
             _ => {
                 // Retro Game Cartridge + Label
-                self.draw_comic_panel(cx - 16, cy - 14, 32, 28, light, ink, ink, 2);
+                self.draw_panel(cx - 16, cy - 14, 32, 28, light, ink, ink, 2);
                 self.fill_rect(cx - 16, cy - 14, 32, 4, ink);
                 self.fill_rect(cx - 11, cy - 6, 22, 14, accent);
                 self.draw_rect_thick(cx - 11, cy - 6, 22, 14, 1, ink);
@@ -636,7 +636,7 @@ impl Canvas {
         x: i32,
         baseline: i32,
         size: u16,
-        comic: bool,
+        is_display: bool,
         c: [u8; 4],
         text: &str,
         min_x: i32,
@@ -644,7 +644,7 @@ impl Canvas {
     ) {
         let mut cx = x;
         for ch in text.chars() {
-            let (m, bmp) = fs.glyph(comic, size, ch);
+            let (m, bmp) = fs.glyph(is_display, size, ch);
             let adv = m.advance_width.round() as i32;
             if cx + m.xmin + m.width as i32 > max_x && cx > min_x {
                 break;
@@ -678,15 +678,15 @@ impl Canvas {
         rw: i32,
         rh: i32,
         size: u16,
-        comic: bool,
+        is_display: bool,
         fg: [u8; 4],
         outline: Option<[u8; 4]>,
         align: HAlign,
         text: &str,
     ) {
-        let cap_mid = fs.cap_mid_offset(comic, size);
+        let cap_mid = fs.cap_mid_offset(is_display, size);
         let baseline = ry + rh / 2 - cap_mid;
-        let (ix0, ix1) = fs.measure_ink_x(comic, size, text);
+        let (ix0, ix1) = fs.measure_ink_x(is_display, size, text);
         let x = match align {
             HAlign::Left => rx - ix0.min(0),
             HAlign::Center => rx + rw / 2 - (ix0 + ix1) / 2,
@@ -696,10 +696,10 @@ impl Canvas {
         let max_x = (rx + rw).min(W as i32);
         if let Some(out) = outline {
             for (ox, oy) in [(-1, 0), (1, 0), (0, -1), (0, 1), (1, 1)] {
-                self.draw_text_at_baseline(fs, x + ox, baseline + oy, size, comic, out, text, min_x, max_x);
+                self.draw_text_at_baseline(fs, x + ox, baseline + oy, size, is_display, out, text, min_x, max_x);
             }
         }
-        self.draw_text_at_baseline(fs, x, baseline, size, comic, fg, text, min_x, max_x);
+        self.draw_text_at_baseline(fs, x, baseline, size, is_display, fg, text, min_x, max_x);
     }
 
     pub fn export_png(&self, path: &Path) -> Result<(), String> {

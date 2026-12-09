@@ -1,5 +1,5 @@
 [package]
-name = "comic_launcher"
+name = "hexadeck"
 version = "0.1.0"
 edition = "2021"
 description = "Lightweight RetroPie game launcher and zero-RAM-overhead EmulationStation alternative in Rust for Raspberry Pi Zero 2 W handhelds"

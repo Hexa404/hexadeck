@@ -15,7 +15,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
-// BGRA Original HEXADECK Neo-Pop Palette (Distinct from ES ComicBook)
+// BGRA Original HEXADECK Neo-Pop Palette
 const PAPER_CREAM: [u8; 4] = [228, 237, 245, 255]; // #F5EDE4
 const PAPER_DOT: [u8; 4] = [210, 222, 232, 255];
 const BOOT_BG: [u8; 4] = [84, 64, 28, 255]; // Deep Ocean Teal
@@ -136,7 +136,7 @@ impl SfxPack {
     }
     fn label(self) -> &'static str {
         match self {
-            SfxPack::Scroll => "Comic Pop",
+            SfxPack::Scroll => "Hexa Pop",
             SfxPack::Coin => "Retro Coin",
             SfxPack::OneUp => "Power 1-Up",
         }
@@ -216,7 +216,7 @@ impl SetupTab {
 }
 
 fn draw_hexadeck_emblem(cv: &mut Canvas, fs: &mut FontStore, x: i32, y: i32, w: i32, h: i32, size: u16) {
-    cv.draw_comic_panel(x, y, w, h, HERO_GOLD, INK, INK, 2);
+    cv.draw_panel(x, y, w, h, HERO_GOLD, INK, INK, 2);
     let half = (w - 4) / 2;
     cv.fill_rect(x + 2, y + 2, half, h - 4, HERO_CORAL);
     cv.fill_rect(x + 2 + half, y + 2, 2, h - 4, INK);
@@ -401,7 +401,7 @@ impl App {
         let mut state = ScreenState::Systems;
         let mut favorites_only = false;
 
-        let resume_file = PathBuf::from("/tmp/comic_resume.json");
+        let resume_file = PathBuf::from("/tmp/hexadeck_resume.json");
         if let Ok(raw) = fs::read_to_string(&resume_file) {
             if let Ok(rs) = serde_json::from_str::<ResumeState>(&raw) {
                 if let Some(pos) = systems.iter().position(|s| s.name == rs.sys_name) {
@@ -501,9 +501,9 @@ impl App {
             favorites_only: self.favorites_only,
         };
         if let Ok(raw) = serde_json::to_string(&resume) {
-            let _ = fs::write("/tmp/comic_resume.json", raw);
+            let _ = fs::write("/tmp/hexadeck_resume.json", raw);
         }
-        let _ = fs::write("/tmp/comic_next_cmd", cmd);
+        let _ = fs::write("/tmp/hexadeck_next_cmd", cmd);
         thread::sleep(Duration::from_millis(65));
         self.action_exit_code = Some(42);
     }
@@ -854,12 +854,12 @@ impl App {
         draw_hexadeck_emblem(&mut tmp, fs, 8, 8, 126, 28, 15);
 
         // Original HEXADECK Neo-Pop Hero Stage (100% distinct palette & geometry)
-        tmp.draw_comic_panel(8, 44, 496, 154, st.bg, INK, INK, 3);
+        tmp.draw_panel(8, 44, 496, 154, st.bg, INK, INK, 3);
         tmp.fill_halftone(10, 46, 492, 150, st.bg, st.dot, 7);
         tmp.fill_speed_rays(10, 46, 492, 150, 385, 121, st.ray, 18);
 
         // Bottom dock container backdrop
-        tmp.draw_comic_panel(8, 206, 496, 50, STRIP_BG, INK, INK, 2);
+        tmp.draw_panel(8, 206, 496, 50, STRIP_BG, INK, INK, 2);
 
         // Footer bar
         tmp.fill_rect(0, 264, W as i32, 24, INK);
@@ -887,7 +887,7 @@ impl App {
         }
         let mut tmp = Canvas::new();
         tmp.fill_halftone(0, 0, W as i32, H as i32, PAPER_CREAM, PAPER_DOT, 8);
-        tmp.draw_comic_panel(8, 44, 238, 212, WHITE, INK, INK, 2);
+        tmp.draw_panel(8, 44, 238, 212, WHITE, INK, INK, 2);
         tmp.fill_halftone(10, 46, 234, 208, [242, 246, 250, 255], [224, 230, 238, 255], 8);
         tmp.fill_diag_stripes(10, 186, 234, 68, [120, 136, 152, 14], 18, 5);
         tmp.draw_circle_ring(204, 218, 42, 34, [100, 118, 136, 16]);
@@ -933,7 +933,7 @@ impl App {
         if self.systems.is_empty() {
             cv.fill_halftone(0, 0, W as i32, H as i32, PAPER_CREAM, PAPER_DOT, 8);
             draw_hexadeck_emblem(cv, fs, 8, 8, 126, 28, 15);
-            cv.draw_comic_panel(86, 104, 340, 80, HERO_GOLD, INK, INK, 4);
+            cv.draw_panel(86, 104, 340, 80, HERO_GOLD, INK, INK, 4);
             cv.draw_text_in_rect(fs, 90, 108, 332, 72, 22, true, INK, None, HAlign::Center, "NO ROMS IN DECK");
             return;
         }
@@ -953,7 +953,7 @@ impl App {
         }
 
         // Top Bar Pills (perfect vertical + horizontal centering)
-        cv.draw_comic_panel(140, 8, 92, 28, HERO_TEAL, INK, INK, 2);
+        cv.draw_panel(140, 8, 92, 28, HERO_TEAL, INK, INK, 2);
         cv.draw_text_in_rect(
             fs,
             142,
@@ -968,15 +968,15 @@ impl App {
             &format!("DECK {}/{}", self.sys_idx + 1, sys_cnt),
         );
 
-        cv.draw_comic_panel(238, 8, 266, 28, CARD_DARK, INK, INK, 2);
+        cv.draw_panel(238, 8, 266, 28, CARD_DARK, INK, INK, 2);
         let aud_badge = format!("{} {}% | {}", self.audio_out, self.audio_vol, self.stats_cache);
         cv.draw_text_in_rect(fs, 244, 10, 254, 24, 11, false, HERO_GOLD, None, HAlign::Center, &aud_badge);
 
         // Left Main Console Card inside Hero Stage (with procedural hardware motif ornament)
-        cv.draw_comic_panel(20, 54, 258, 134, CARD_DARK, INK, INK, 3);
+        cv.draw_panel(20, 54, 258, 134, CARD_DARK, INK, INK, 3);
         cv.fill_rect(22, 56, 8, 130, st.accent);
 
-        cv.draw_comic_panel(38, 64, 148, 20, st.accent, INK, INK, 0);
+        cv.draw_panel(38, 64, 148, 20, st.accent, INK, INK, 0);
         cv.draw_text_in_rect(fs, 40, 65, 144, 18, 11, true, INK, None, HAlign::Center, st.badge);
         cv.draw_console_motif(&cur_name, 238, 76, st.accent, INK, WHITE);
 
@@ -1002,16 +1002,16 @@ impl App {
             &title_upper,
         );
 
-        cv.draw_comic_panel(38, 152, 228, 24, CARD_MID, INK, INK, 0);
+        cv.draw_panel(38, 152, 228, 24, CARD_MID, INK, INK, 0);
         let stats_line = format!("{} GAMES  |  {} FAVORITES  |  [A] OPEN", game_cnt, fav_cnt);
         cv.draw_text_in_rect(fs, 44, 153, 216, 22, 10, false, HERO_GOLD, None, HAlign::Center, &stats_line);
 
         // Right Featured Games Visual Showcase Panel (fills area with real/top console games + boxart!)
-        cv.draw_comic_panel(286, 54, 206, 134, WHITE, INK, INK, 3);
+        cv.draw_panel(286, 54, 206, 134, WHITE, INK, INK, 3);
         cv.fill_rect(288, 56, 202, 22, st.accent);
         cv.fill_rect(288, 78, 202, 2, INK);
         cv.draw_text_in_rect(fs, 294, 57, 126, 20, 11, true, INK, None, HAlign::Left, "HIGHLIGHT GAMES");
-        cv.draw_comic_panel(424, 59, 60, 16, HERO_CORAL, INK, INK, 0);
+        cv.draw_panel(424, 59, 60, 16, HERO_CORAL, INK, INK, 0);
         cv.draw_text_in_rect(fs, 425, 59, 58, 16, 10, true, WHITE, None, HAlign::Center, "[A] PLAY");
 
         let mut ranked: Vec<(bool, u32, usize)> = self.systems[self.sys_idx]
@@ -1034,7 +1034,7 @@ impl App {
             for (gi, fg) in top_games.iter().enumerate() {
                 let ry = 85 + gi as i32 * 49;
                 let card_bg = if gi == 0 { CARD_DARK } else { CARD_MID };
-                cv.draw_comic_panel(294, ry, 190, 44, card_bg, INK, INK, 1);
+                cv.draw_panel(294, ry, 190, 44, card_bg, INK, INK, 1);
 
                 // Mini visual boxart or procedural media card
                 cv.fill_rect(297, ry + 3, 40, 38, INK);
@@ -1077,11 +1077,11 @@ impl App {
             let cx = start_x + si as i32 * (card_w + gap);
             let is_cur = rel == 0;
             if is_cur {
-                cv.draw_comic_panel(cx, 204, card_w, 46, HERO_GOLD, INK, INK, 2);
+                cv.draw_panel(cx, 204, card_w, 46, HERO_GOLD, INK, INK, 2);
                 cv.fill_rect(cx + 2, 206, card_w - 4, 6, sst.accent);
                 cv.draw_text_in_rect(fs, cx + 4, 213, card_w - 8, 34, 14, true, INK, None, HAlign::Center, &sname);
             } else {
-                cv.draw_comic_panel(cx, 212, card_w, 38, CARD_DARK, CARD_MID, INK, 1);
+                cv.draw_panel(cx, 212, card_w, 38, CARD_DARK, CARD_MID, INK, 1);
                 cv.fill_rect(cx + 2, 214, card_w - 4, 4, sst.accent);
                 cv.draw_text_in_rect(fs, cx + 4, 219, card_w - 8, 28, 12, true, WHITE, None, HAlign::Center, &sname);
             }
@@ -1108,12 +1108,12 @@ impl App {
         cv.draw_console_motif(&sys_name, 204, 218, wm_accent, wm_ink, wm_light);
 
         // Top Bar: Console Badge + Stats Pill
-        cv.draw_comic_panel(8, 8, 178, 28, st.accent, INK, INK, 2);
+        cv.draw_panel(8, 8, 178, 28, st.accent, INK, INK, 2);
         let hdr_sys = sys_full.to_uppercase();
         let h_sz = if fs.measure_width(true, 15, &hdr_sys) <= 166 { 15 } else { 12 };
         cv.draw_text_in_rect(fs, 12, 10, 170, 24, h_sz, true, INK, None, HAlign::Center, &hdr_sys);
 
-        cv.draw_comic_panel(194, 8, 310, 28, CARD_DARK, INK, INK, 2);
+        cv.draw_panel(194, 8, 310, 28, CARD_DARK, INK, INK, 2);
         let hdr_mode = if self.favorites_only { "FAVORITES" } else { "GAMES" };
         cv.draw_text_in_rect(
             fs,
@@ -1188,21 +1188,21 @@ impl App {
         if let Some(&real_idx) = vis.get(self.game_idx) {
             let g: GameEntry = self.systems[self.sys_idx].games[real_idx].clone();
 
-            cv.draw_comic_panel(254, 44, 176, 122, CARD_DARK, INK, INK, 2);
+            cv.draw_panel(254, 44, 176, 122, CARD_DARK, INK, INK, 2);
             if let Some(art) = self.assets.get_boxart_async(g.image_path.as_deref()) {
                 cv.blit_centered(art, 342, 105, 255);
             } else {
                 cv.fill_halftone(258, 48, 168, 114, CARD_DARK, CARD_MID, 7);
                 cv.fill_diag_stripes(258, 48, 168, 114, [255, 255, 255, 14], 16, 4);
                 cv.draw_console_motif(&sys_name, 342, 86, st.accent, INK, WHITE);
-                cv.draw_comic_panel(270, 114, 144, 24, st.accent, INK, INK, 0);
+                cv.draw_panel(270, 114, 144, 24, st.accent, INK, INK, 0);
                 cv.draw_text_in_rect(fs, 274, 115, 136, 22, 11, true, INK, None, HAlign::Center, &g.title);
                 let lbl = if g.image_path.is_some() { "LOADING BOXART..." } else { "HEXADECK ARTWORK" };
                 cv.draw_text_in_rect(fs, 262, 142, 160, 16, 9, false, MUTED, None, HAlign::Center, lbl);
             }
 
             // Favorite Card
-            cv.draw_comic_panel(436, 44, 68, 58, CARD_DARK, INK, INK, 2);
+            cv.draw_panel(436, 44, 68, 58, CARD_DARK, INK, INK, 2);
             cv.draw_starburst(
                 470,
                 65,
@@ -1227,12 +1227,12 @@ impl App {
             );
 
             // Played Card
-            cv.draw_comic_panel(436, 108, 68, 58, CARD_DARK, INK, INK, 2);
+            cv.draw_panel(436, 108, 68, 58, CARD_DARK, INK, INK, 2);
             cv.draw_text_in_rect(fs, 438, 114, 64, 16, 10, false, MUTED, None, HAlign::Center, "PLAYED");
             cv.draw_text_in_rect(fs, 438, 132, 64, 28, 16, true, WHITE, None, HAlign::Center, &format!("{}x", g.playcount));
 
             // Metadata Strip
-            cv.draw_comic_panel(254, 172, 250, 24, STRIP_BG, INK, INK, 0);
+            cv.draw_panel(254, 172, 250, 24, STRIP_BG, INK, INK, 0);
             cv.fill_halftone(256, 174, 246, 20, STRIP_BG, STRIP_DOT, 6);
             let p_str = if g.players.is_empty() { String::new() } else { format!(" / {}P", g.players) };
             let meta_line = if !g.genre.is_empty() || !g.developer.is_empty() {
@@ -1248,7 +1248,7 @@ impl App {
             cv.draw_text_in_rect(fs, 261, 174, 236, 20, 11, false, INK, None, HAlign::Left, &meta_line);
 
             // Description Card with Pixel-Exact Word Wrap
-            cv.draw_comic_panel(254, 202, 250, 54, PANEL_WARM, INK, INK, 0);
+            cv.draw_panel(254, 202, 250, 54, PANEL_WARM, INK, INK, 0);
             cv.fill_halftone(256, 204, 246, 50, PANEL_WARM, PANEL_WARM_DOT, 7);
             let desc = if g.desc.is_empty() {
                 format!(
@@ -1271,7 +1271,7 @@ impl App {
         let my = 16;
         let mw = 440;
         let mh = 256;
-        cv.draw_comic_panel(mx, my, mw, mh, PAPER_CREAM, INK, INK, 4);
+        cv.draw_panel(mx, my, mw, mh, PAPER_CREAM, INK, INK, 4);
 
         // Modal Header
         cv.fill_rect(mx + 2, my + 2, mw - 4, 32, CARD_DARK);
@@ -1392,7 +1392,7 @@ fn render_boot_selector(
     cv.fill_speed_rays(0, 0, W as i32, H as i32, 256, 144, [255, 255, 255, 24], 18);
     cv.draw_rect_thick(0, 0, W as i32, H as i32, 4, INK);
 
-    cv.draw_comic_panel(28, 14, 456, 42, HERO_GOLD, INK, INK, 4);
+    cv.draw_panel(28, 14, 456, 42, HERO_GOLD, INK, INK, 4);
     draw_hexadeck_emblem(cv, fs, 36, 20, 132, 30, 17);
     cv.draw_text_in_rect(fs, 176, 18, 296, 34, 19, true, INK, None, HAlign::Center, "BOOT SELECTOR");
 
@@ -1413,7 +1413,7 @@ fn render_boot_selector(
         let cy = 72 + idx as i32 * 76;
         let active = idx == sel;
         let fill = if active { WHITE } else { [214, 218, 224, 240] };
-        cv.draw_comic_panel(28, cy, 456, 64, fill, if active { HERO_GOLD } else { INK }, INK, 4);
+        cv.draw_panel(28, cy, 456, 64, fill, if active { HERO_GOLD } else { INK }, INK, 4);
         cv.fill_rect(30, cy + 2, 12, 60, *badge_col);
 
         let motif_sys = if idx == 0 { "gba" } else { "arcade" };
@@ -1440,7 +1440,7 @@ fn render_boot_selector(
         cv.draw_text_in_rect(fs, 98, cy + 36, 326, 20, 11, false, CARD_DARK, None, HAlign::Left, sub);
     }
 
-    cv.draw_comic_panel(28, 232, 456, 36, CARD_DARK, HERO_GOLD, INK, 2);
+    cv.draw_panel(28, 232, 456, 36, CARD_DARK, HERO_GOLD, INK, 2);
     let msg = match secs_left {
         Some(s) => format!("AUTO-BOOTING IN {}s  (PRESS D-PAD TO CANCEL)", s),
         None => "TIMER PAUSED — PRESS [A] OR [START] TO LAUNCH".to_string(),

@@ -2,6 +2,10 @@
 name = "comic_launcher"
 version = "0.1.0"
 edition = "2021"
+description = "Lightweight RetroPie game launcher and zero-RAM-overhead EmulationStation alternative in Rust for Raspberry Pi Zero 2 W handhelds"
+license = "MIT"
+repository = "https://github.com/Hexa404/hexadeck"
+keywords = ["retropie", "emulationstation", "launcher", "raspberry-pi", "handheld"]
 
 [dependencies]
 fontdue = "0.9"

@@ -1,17 +1,29 @@
-# HEXADECK — Fast Neo-Pop Rust Launcher for RetroPie Handhelds
+# HEXADECK — Lightweight RetroPie Launcher & Fast EmulationStation Alternative (Rust)
+
+> **Lightweight RetroPie frontend and game launcher for Raspberry Pi Zero 2 W and low-RAM SBC handhelds.** Built in pure Rust with hardware-VSYNC Broadcom EGL / DispmanX rendering, shared EmulationStation ROM/boxart metadata, and **0 MB in-game RAM overhead**.
 
 ## Overview & Purpose
-**HEXADECK** (`comic_launcher`) is a standalone, lightweight game launcher and dual-boot frontend written in Rust specifically for low-RAM single-board computers like the **Raspberry Pi Zero 2 W** running RetroPie. It replaces heavy desktop/OpenGL frontends during gameplay transitions while sharing your existing RetroPie ROM folders, `gamelist.xml` metadata, and scraped boxart seamlessly—making it effortless to switch back and forth with EmulationStation without duplicating a single ROM.
+**HEXADECK** (`comic_launcher`) is a standalone, ultra-lightweight RetroPie launcher and dual-boot frontend written in Rust specifically for low-RAM single-board computers like the **Raspberry Pi Zero 2 W**, **Raspberry Pi 3/4**, and DIY RetroPie pocket consoles. If you are looking for a **lightweight EmulationStation alternative** that keeps N64, Dreamcast, PlayStation 1 (PS1), PSP, and arcade ports running smoothly without a resident ~100 MB GUI stealing memory, HEXADECK exits completely before launching every emulator (`exit 42`) while sharing 100% of your existing RetroPie ROM folders, `gamelist.xml`, and scraped boxart.
+
+## Why Choose HEXADECK vs EmulationStation?
+
+| Feature | EmulationStation | HEXADECK (Rust) |
+| :--- | :--- | :--- |
+| **In-Game RAM Overhead** | Remains resident in background | **0 MB** (exits cleanly before emulator launch) |
+| **Pi Zero 2 W Responsiveness** | Heavy OpenGL/SDL UI redraws | Instant hardware-VSYNC EGL/GLES2 + background ROM preloading |
+| **ROM & Boxart Sharing** | Reads `es_systems.cfg` + `gamelist.xml` | **100% shared** (zero duplicate ROMs; switch anytime via Boot Selector) |
+| **Composite TV-Out & HDMI** | Manual config edits | Built-in live `[START]` display calibration (`Auto / Match ES`, `Fit 16:9`, `PAL`) |
+| **GPIO Input Reliability** | Shared TTY | Exclusive `EVIOCGRAB` lock (zero stray keystrokes flashing in console) |
 
 ## Screenshots
 
 | Boot Selector | System Deck | Game Library |
 | :---: | :---: | :---: |
-| ![Boot Selector](docs/screenshots/01_boot_selector.png) | ![System Deck](docs/screenshots/02_console_deck.png) | ![Game Library](docs/screenshots/03_game_library.png) |
+| ![HEXADECK lightweight RetroPie launcher dual boot selector](docs/screenshots/01_boot_selector.png) | ![HEXADECK RetroPie EmulationStation alternative console deck](docs/screenshots/02_console_deck.png) | ![HEXADECK Raspberry Pi game library with watermark art](docs/screenshots/03_game_library.png) |
 
 | Setup — General | Setup — Screen Calibration | Setup — Audio Control |
 | :---: | :---: | :---: |
-| ![Setup General](docs/screenshots/04_setup_general.png) | ![Setup Screen](docs/screenshots/05_setup_screen.png) | ![Setup Audio](docs/screenshots/06_setup_audio.png) |
+| ![HEXADECK setup overlay general menu](docs/screenshots/04_setup_general.png) | ![HEXADECK live Composite and HDMI screen calibration](docs/screenshots/05_setup_screen.png) | ![HEXADECK ALSA speaker and Bluetooth TWS audio control](docs/screenshots/06_setup_audio.png) |
 
 ## Key Advantages
 - **Maximum In-Game RAM (`0 MB` Launcher Overhead):** Unlike conventional frontends that stay resident in memory (~100+ MB on 512 MB devices), HEXADECK completely exits right before launching any emulator (`exit 42`), giving demanding consoles like N64, Dreamcast, and PS1 full breathing room.

@@ -148,12 +148,14 @@ cargo run -- --self-test ./preview_out
 ---
 
 ## Controls
-- **D-Pad / `L1`/`R1`:** Switch consoles (Home) or scroll games / settings
-- **`A`:** Open console / Launch selected game / Confirm action
-- **`B`:** Back
-- **`X` (Hold):** Toggle Favorite (`gamelist.xml`)
-- **`Y`:** Toggle Favorites-only filter
-- **`START`:** Open **HEXADECK SETUP**
+- **D-Pad / Analog Stick / Arrow Keys / `L1`/`R1` (`Q`/`W`/`PgUp`/`PgDn`):** Switch consoles (Home) or scroll games / settings
+- **`A` (GPIO / Gamepad South / `Z` / `Space` / Keypad `Enter`):** Open console / Launch selected game / Confirm action
+- **`B` (GPIO / Gamepad East / `X` / `Esc` / `Backspace`):** Back
+- **`X` (Hold — GPIO / Gamepad North / `A` / `F` / `Delete`):** Toggle Favorite (`gamelist.xml`)
+- **`Y` (GPIO / Gamepad West / `S`):** Toggle Favorites-only filter
+- **`START` (`Enter` / `F1` / Gamepad Start):** Open **HEXADECK SETUP**
+
+> **USB OTG Hot-Plug Support:** Plug-and-play USB gamepads (`BTN_GAMEPAD` / `BTN_JOYSTICK` / `ABS_HAT0*` / `ABS_X`/`ABS_Y`) and USB keyboards connected via OTG (`/dev/input/event0`–`event63`) work automatically alongside built-in GPIO buttons.
 
 ## License & Credits
 - Code: [MIT License](LICENSE)

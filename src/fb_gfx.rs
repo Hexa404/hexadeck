@@ -720,10 +720,10 @@ impl Canvas {
 #[cfg(unix)]
 pub mod sys_io {
     use super::{Btn, DisplayConfig};
-    use std::collections::HashSet;
+    use std::collections::{HashMap, HashSet};
     use std::ffi::{c_void, CString};
     use std::fs::{self, File, OpenOptions};
-    use std::io::{Read, Seek, SeekFrom, Write};
+    use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
     use std::os::unix::fs::OpenOptionsExt;
     use std::os::unix::io::AsRawFd;
     use std::path::{Path, PathBuf};
@@ -1405,20 +1405,90 @@ pub mod sys_io {
     }
 
     const EVIOCGRAB: libc::c_ulong = 0x40044590;
+    const EVIOCGABS_BASE: libc::c_ulong = 0x8018_4540;
+    const EV_KEY: u16 = 1;
+    const EV_ABS: u16 = 3;
 
-    /// Responsive evdev reader with exclusive EVIOCGRAB, fast 55ms navigation key-repeat,
-    /// and 420ms deliberate hold trigger for Favorite toggle (`X`).
-    pub struct EvdevReader {
-        files: Vec<File>,
+    #[repr(C)]
+    struct InputAbsInfo {
+        value: i32,
+        minimum: i32,
+        maximum: i32,
+        fuzz: i32,
+        flat: i32,
+        resolution: i32,
+    }
+
+    struct EvdevDevice {
+        idx: usize,
+        file: File,
         held: HashSet<u16>,
+        abs_ranges: HashMap<u16, (i32, i32)>,
+        hat_x: i8,
+        hat_y: i8,
+        stick_x: i8,
+        stick_y: i8,
+    }
+
+    impl EvdevDevice {
+        fn query_abs_range(&mut self, axis: u16) -> (i32, i32) {
+            if let Some(&rng) = self.abs_ranges.get(&axis) {
+                return rng;
+            }
+            let mut info = InputAbsInfo {
+                value: 0,
+                minimum: 0,
+                maximum: 0,
+                fuzz: 0,
+                flat: 0,
+                resolution: 0,
+            };
+            let ok = unsafe {
+                libc::ioctl(
+                    self.file.as_raw_fd(),
+                    EVIOCGABS_BASE + axis as libc::c_ulong,
+                    &mut info,
+                )
+            } == 0;
+            let rng = if ok && info.maximum > info.minimum {
+                (info.minimum, info.maximum)
+            } else if axis == 16 || axis == 17 {
+                (-1, 1)
+            } else {
+                (0, 255)
+            };
+            self.abs_ranges.insert(axis, rng);
+            rng
+        }
+    }
+
+    /// Maps GPIO keys, standard USB keyboards, USB gamepads (`BTN_GAMEPAD`/`BTN_JOYSTICK`),
+    /// and D-Pad HAT / analog axes (`ABS_HAT0*`, `ABS_X`/`ABS_Y`) with live hot-plugging.
+    pub struct EvdevReader {
+        devs: Vec<EvdevDevice>,
+        last_scan: Instant,
         repeat_due: Option<(Btn, Instant)>,
-        x_hold_due: Option<Instant>,
+        x_hold_due: Option<(usize, u16, Instant)>,
     }
 
     impl EvdevReader {
         pub fn open_all() -> Self {
-            let mut files = Vec::new();
-            for idx in 0..16 {
+            let mut reader = Self {
+                devs: Vec::new(),
+                last_scan: Instant::now() - Duration::from_secs(2),
+                repeat_due: None,
+                x_hold_due: None,
+            };
+            reader.scan_hotplug();
+            reader
+        }
+
+        fn scan_hotplug(&mut self) {
+            self.last_scan = Instant::now();
+            for idx in 0..64 {
+                if self.devs.iter().any(|d| d.idx == idx) {
+                    continue;
+                }
                 let p = format!("/dev/input/event{}", idx);
                 if Path::new(&p).exists() {
                     if let Ok(f) = OpenOptions::new()
@@ -1429,92 +1499,204 @@ pub mod sys_io {
                         unsafe {
                             libc::ioctl(f.as_raw_fd(), EVIOCGRAB, 1 as libc::c_int);
                         }
-                        files.push(f);
+                        self.devs.push(EvdevDevice {
+                            idx,
+                            file: f,
+                            held: HashSet::new(),
+                            abs_ranges: HashMap::new(),
+                            hat_x: 0,
+                            hat_y: 0,
+                            stick_x: 0,
+                            stick_y: 0,
+                        });
                     }
                 }
             }
-            Self {
-                files,
-                held: HashSet::new(),
-                repeat_due: None,
-                x_hold_due: None,
-            }
         }
 
-        fn map_nav(code: u16) -> Option<Btn> {
+        pub fn map_key_to_btn(code: u16) -> Option<Btn> {
             match code {
-                103 => Some(Btn::Up),
-                108 => Some(Btn::Down),
-                105 => Some(Btn::Left),
-                106 => Some(Btn::Right),
-                16 => Some(Btn::L1),
-                17 => Some(Btn::R1),
+                103 | 544 => Some(Btn::Up),
+                108 | 545 => Some(Btn::Down),
+                105 | 546 => Some(Btn::Left),
+                106 | 547 => Some(Btn::Right),
+                44 | 57 | 96 | 304 | 288 => Some(Btn::A),
+                45 | 1 | 14 | 305 | 289 => Some(Btn::B),
+                30 | 33 | 111 | 307 | 306 | 290 => Some(Btn::X),
+                31 | 308 | 291 => Some(Btn::Y),
+                16 | 104 | 26 | 310 | 292 | 294 => Some(Btn::L1),
+                17 | 109 | 27 | 311 | 293 | 295 => Some(Btn::R1),
+                28 | 59 | 315 | 316 | 297 | 299 => Some(Btn::Start),
+                54 | 15 | 314 | 296 | 298 => Some(Btn::Select),
                 _ => None,
             }
         }
 
+        fn is_nav_btn(b: Btn) -> bool {
+            matches!(b, Btn::Up | Btn::Down | Btn::Left | Btn::Right | Btn::L1 | Btn::R1)
+        }
+
+        pub fn axis_to_dir(axis: u16, val: i32, min: i32, max: i32) -> i8 {
+            if axis == 16 || axis == 17 || (max - min) <= 4 {
+                return if val < 0 { -1 } else if val > 0 { 1 } else { 0 };
+            }
+            let mid = (min + max) / 2;
+            let dz = ((max - min) / 4).max(1);
+            if val <= mid - dz {
+                -1
+            } else if val >= mid + dz {
+                1
+            } else {
+                0
+            }
+        }
+
+        fn apply_dir_axis(
+            old: &mut i8,
+            new: i8,
+            neg_btn: Btn,
+            pos_btn: Btn,
+            btns: &mut Vec<Btn>,
+            repeat_due: &mut Option<(Btn, Instant)>,
+        ) {
+            if *old == new {
+                return;
+            }
+            *old = new;
+            if let Some((rb, _)) = *repeat_due {
+                if rb == neg_btn || rb == pos_btn {
+                    *repeat_due = None;
+                }
+            }
+            if new != 0 {
+                let b = if new < 0 { neg_btn } else { pos_btn };
+                btns.push(b);
+                *repeat_due = Some((b, Instant::now() + Duration::from_millis(190)));
+            }
+        }
+
         pub fn poll(&mut self) -> Vec<Btn> {
+            if self.last_scan.elapsed() >= Duration::from_millis(500) {
+                self.scan_hotplug();
+            }
+
+            #[cfg(target_pointer_width = "64")]
+            const EV_SZ: usize = 24;
+            #[cfg(not(target_pointer_width = "64"))]
+            const EV_SZ: usize = 16;
+            const OFF_TYPE: usize = EV_SZ - 8;
+            const OFF_CODE: usize = EV_SZ - 6;
+            const OFF_VAL: usize = EV_SZ - 4;
+
             let mut btns = Vec::new();
-            let mut buf = [0u8; 16 * 32];
-            for f in &mut self.files {
-                while let Ok(n) = f.read(&mut buf) {
-                    if n < 16 {
-                        break;
-                    }
-                    for ev in buf[..n].chunks_exact(16) {
-                        let ev_type = u16::from_le_bytes([ev[8], ev[9]]);
-                        let code = u16::from_le_bytes([ev[10], ev[11]]);
-                        let val = i32::from_le_bytes([ev[12], ev[13], ev[14], ev[15]]);
-                        if ev_type != 1 {
-                            continue;
+            let mut buf = [0u8; EV_SZ * 32];
+            let mut dead_indices: Vec<usize> = Vec::new();
+
+            for d in &mut self.devs {
+                loop {
+                    match d.file.read(&mut buf) {
+                        Ok(0) => {
+                            dead_indices.push(d.idx);
+                            break;
                         }
-                        if val == 0 {
-                            self.held.remove(&code);
-                            if code == 30 {
-                                self.x_hold_due = None;
+                        Ok(n) => {
+                            if n < EV_SZ {
+                                break;
                             }
-                            if let Some((rb, _)) = self.repeat_due {
-                                if Self::map_nav(code) == Some(rb) {
-                                    self.repeat_due = None;
-                                }
-                            }
-                            continue;
-                        }
-                        if val == 1 {
-                            let is_new = self.held.insert(code);
-                            if code == 30 {
-                                if is_new {
-                                    self.x_hold_due = Some(Instant::now() + Duration::from_millis(420));
-                                }
-                                continue;
-                            }
-                            let b = match code {
-                                103 => Some(Btn::Up),
-                                108 => Some(Btn::Down),
-                                105 => Some(Btn::Left),
-                                106 => Some(Btn::Right),
-                                44 => Some(Btn::A),
-                                45 => Some(Btn::B),
-                                31 => Some(Btn::Y),
-                                16 => Some(Btn::L1),
-                                17 => Some(Btn::R1),
-                                28 => Some(Btn::Start),
-                                54 => Some(Btn::Select),
-                                _ => None,
-                            };
-                            if is_new {
-                                if let Some(btn) = b {
-                                    btns.push(btn);
-                                    if Self::map_nav(code).is_some() {
-                                        self.repeat_due = Some((btn, Instant::now() + Duration::from_millis(190)));
+                            for ev in buf[..n].chunks_exact(EV_SZ) {
+                                let ev_type = u16::from_le_bytes([ev[OFF_TYPE], ev[OFF_TYPE + 1]]);
+                                let code = u16::from_le_bytes([ev[OFF_CODE], ev[OFF_CODE + 1]]);
+                                let val = i32::from_le_bytes([
+                                    ev[OFF_VAL],
+                                    ev[OFF_VAL + 1],
+                                    ev[OFF_VAL + 2],
+                                    ev[OFF_VAL + 3],
+                                ]);
+                                if ev_type == EV_KEY {
+                                    let btn = Self::map_key_to_btn(code);
+                                    if val == 0 {
+                                        d.held.remove(&code);
+                                        if let Some((xidx, xcode, _)) = self.x_hold_due {
+                                            if xidx == d.idx && xcode == code {
+                                                self.x_hold_due = None;
+                                            }
+                                        }
+                                        if let (Some(b), Some((rb, _))) = (btn, self.repeat_due) {
+                                            if b == rb {
+                                                self.repeat_due = None;
+                                            }
+                                        }
+                                    } else if val == 1 {
+                                        let is_new = d.held.insert(code);
+                                        if let Some(b) = btn {
+                                            if b == Btn::X {
+                                                if is_new {
+                                                    self.x_hold_due = Some((
+                                                        d.idx,
+                                                        code,
+                                                        Instant::now() + Duration::from_millis(420),
+                                                    ));
+                                                }
+                                                continue;
+                                            }
+                                            if is_new {
+                                                btns.push(b);
+                                                if Self::is_nav_btn(b) {
+                                                    self.repeat_due = Some((
+                                                        b,
+                                                        Instant::now() + Duration::from_millis(190),
+                                                    ));
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else if ev_type == EV_ABS {
+                                    match code {
+                                        16 => {
+                                            let (mn, mx) = d.query_abs_range(16);
+                                            let dir = Self::axis_to_dir(16, val, mn, mx);
+                                            Self::apply_dir_axis(&mut d.hat_x, dir, Btn::Left, Btn::Right, &mut btns, &mut self.repeat_due);
+                                        }
+                                        17 => {
+                                            let (mn, mx) = d.query_abs_range(17);
+                                            let dir = Self::axis_to_dir(17, val, mn, mx);
+                                            Self::apply_dir_axis(&mut d.hat_y, dir, Btn::Up, Btn::Down, &mut btns, &mut self.repeat_due);
+                                        }
+                                        0 => {
+                                            let (mn, mx) = d.query_abs_range(0);
+                                            let dir = Self::axis_to_dir(0, val, mn, mx);
+                                            Self::apply_dir_axis(&mut d.stick_x, dir, Btn::Left, Btn::Right, &mut btns, &mut self.repeat_due);
+                                        }
+                                        1 => {
+                                            let (mn, mx) = d.query_abs_range(1);
+                                            let dir = Self::axis_to_dir(1, val, mn, mx);
+                                            Self::apply_dir_axis(&mut d.stick_y, dir, Btn::Up, Btn::Down, &mut btns, &mut self.repeat_due);
+                                        }
+                                        _ => {}
                                     }
                                 }
                             }
                         }
+                        Err(e) if e.kind() == ErrorKind::WouldBlock => break,
+                        Err(_) => {
+                            dead_indices.push(d.idx);
+                            break;
+                        }
                     }
                 }
             }
-            if let Some(due) = self.x_hold_due {
+
+            if !dead_indices.is_empty() {
+                self.devs.retain(|d| !dead_indices.contains(&d.idx));
+                self.repeat_due = None;
+                if let Some((xidx, _, _)) = self.x_hold_due {
+                    if dead_indices.contains(&xidx) {
+                        self.x_hold_due = None;
+                    }
+                }
+            }
+
+            if let Some((_, _, due)) = self.x_hold_due {
                 if Instant::now() >= due {
                     self.x_hold_due = None;
                     btns.push(Btn::X);
@@ -1532,9 +1714,9 @@ pub mod sys_io {
 
     impl Drop for EvdevReader {
         fn drop(&mut self) {
-            for f in &self.files {
+            for d in &self.devs {
                 unsafe {
-                    libc::ioctl(f.as_raw_fd(), EVIOCGRAB, 0 as libc::c_int);
+                    libc::ioctl(d.file.as_raw_fd(), EVIOCGRAB, 0 as libc::c_int);
                 }
             }
             unsafe {

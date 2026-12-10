@@ -1775,22 +1775,51 @@ pub mod sys_io {
         format!("{} | {}", temp, mem_avail)
     }
 
+    fn active_usb_card() -> Option<String> {
+        let s = fs::read_to_string("/etc/asound.conf").ok()?;
+        for line in s.lines() {
+            let trimmed = line.trim();
+            if let Some(rest) = trimmed.strip_prefix("card ") {
+                let c = rest.trim().to_string();
+                if c != "0" && c.chars().all(|ch| ch.is_ascii_digit()) {
+                    return Some(c);
+                }
+            }
+        }
+        None
+    }
+
     pub fn query_audio_state() -> (u8, String, bool) {
-        let out_mode = fs::read_to_string("/etc/asound.conf")
-            .ok()
-            .map(|s| if s.contains("bluealsa") { "BT TWS".into() } else { "Speaker".into() })
-            .unwrap_or_else(|| "Speaker".into());
-        let vol = Command::new("amixer")
-            .args(["-c", "0", "sget", "Headphone"])
-            .output()
-            .ok()
-            .and_then(|o| {
-                let s = String::from_utf8_lossy(&o.stdout);
-                let l = s.find('[')?;
-                let r = s[l + 1..].find('%')?;
-                s[l + 1..l + 1 + r].parse::<u8>().ok()
-            })
-            .unwrap_or(96);
+        let asound = fs::read_to_string("/etc/asound.conf").unwrap_or_default();
+        let usb_card = active_usb_card();
+        let out_mode = if usb_card.is_some() {
+            "USB Audio".into()
+        } else if asound.contains("bluealsa") {
+            "BT TWS".into()
+        } else {
+            "Speaker".into()
+        };
+        let (card, ctls): (String, &[&str]) = if let Some(uc) = usb_card {
+            (uc, &["Speaker", "Headphone", "PCM", "Master"])
+        } else {
+            ("0".into(), &["Headphone"])
+        };
+        let mut vol = 90u8;
+        for ctl in ctls {
+            if let Ok(o) = Command::new("amixer").args(["-c", &card, "sget", ctl]).output() {
+                if o.status.success() {
+                    let txt = String::from_utf8_lossy(&o.stdout);
+                    if let Some(l) = txt.find('[') {
+                        if let Some(r) = txt[l + 1..].find('%') {
+                            if let Ok(v) = txt[l + 1..l + 1 + r].parse::<u8>() {
+                                vol = v;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
         let pwm_mute = Command::new("systemctl")
             .args(["is-active", "--quiet", "pwm-idle-mute.service"])
             .status()
@@ -1801,9 +1830,17 @@ pub mod sys_io {
 
     pub fn set_master_volume(pct: u8) {
         let clamped = pct.min(100);
-        let _ = Command::new("amixer")
-            .args(["-q", "-c", "0", "sset", "Headphone", &format!("{}%", clamped)])
-            .status();
+        if let Some(uc) = active_usb_card() {
+            for ctl in ["Speaker", "Headphone", "PCM", "Master"] {
+                let _ = Command::new("amixer")
+                    .args(["-q", "-c", &uc, "sset", ctl, &format!("{}%", clamped)])
+                    .status();
+            }
+        } else {
+            let _ = Command::new("amixer")
+                .args(["-q", "-c", "0", "sset", "Headphone", &format!("{}%", clamped)])
+                .status();
+        }
     }
 
     pub fn trigger_bt_resync() -> String {

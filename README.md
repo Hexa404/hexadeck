@@ -183,6 +183,11 @@ cargo run -- --self-test ./preview_out
 
 > **USB OTG Hot-Plug Support:** Plug-and-play USB gamepads (`BTN_GAMEPAD` / `BTN_JOYSTICK` / `ABS_HAT0*` / `ABS_X`/`ABS_Y`) and USB keyboards connected via OTG (`/dev/input/event0`–`event63`) work automatically alongside built-in GPIO buttons.
 
+## Personal Configuration & Privacy
+No personal Wi-Fi credentials, Bluetooth pairings, MAC addresses, or ROM files are included in this repository. Set up your own device settings locally:
+- **Wi-Fi & Bluetooth:** Configure via RetroPie Menu (`WiFi` / `Bluetooth`) or `[START] HEXADECK SETUP -> GENERAL`.
+- **Screen Calibration & Launcher Prefs:** Saved locally per user under `~/.config/hexadeck/display.json` and `~/.cache/hexadeck/config.json`.
+
 ## License & Credits
 - Code: [MIT License](LICENSE)
 - Fonts: `Bangers-Regular.ttf` and `Cabin-Bold.ttf` under the SIL Open Font License (`assets/fonts/`).

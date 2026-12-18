@@ -1,4 +1,4 @@
-e# HEXADECK — Lightweight RetroPie Launcher & Fast EmulationStation Alternative (Rust)
+ekala# HEXADECK — Lightweight RetroPie Launcher & Fast EmulationStation Alternative (Rust)
 
 > **Lightweight RetroPie frontend and game launcher for Raspberry Pi Zero 2 W and low-RAM SBC handhelds.** Built in pure Rust with hardware-VSYNC Broadcom EGL / DispmanX rendering, shared EmulationStation ROM/boxart metadata, and **0 MB in-game RAM overhead**.
 
@@ -50,7 +50,7 @@ You do **not** need Rust, compilers, or a PC to use HEXADECK on your Raspberry P
   ```bash
   git clone https://github.com/Hexa404/hexadeck.git && cd hexadeck && bash install.sh
   ```
-  `install.sh` checks [`requirements-os.txt`](requirements-os.txt), **skips packages you already have**, copies the prebuilt ARMv7 binary (`bin/hexadeck`) to `/opt/hexadeck/hexadeck`, creates `run_hexadeck.sh`, and backs up `/opt/retropie/configs/all/autostart.sh` before enabling the boot selector. *(Pass `--no-autostart` to skip `autostart.sh`.)*
+  `install.sh` checks [`system-deps.txt`](system-deps.txt), **skips packages you already have**, copies the prebuilt ARMv7 binary (`bin/hexadeck`) to `/opt/hexadeck/hexadeck`, creates `run_hexadeck.sh`, and backs up `/opt/retropie/configs/all/autostart.sh` before enabling the boot selector. *(Pass `--no-autostart` to skip `autostart.sh`.)*
 
 - **Method 2 — Direct Binary Download (Without `git`):**
   **[Download `hexadeck` (ARMv7 Raspberry Pi)](https://github.com/Hexa404/hexadeck/raw/main/bin/hexadeck)** (`1.71 MB`), or download directly on your Pi:

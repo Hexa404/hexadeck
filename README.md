@@ -44,18 +44,26 @@ e# HEXADECK — Lightweight RetroPie Launcher & Fast EmulationStation Alternativ
 
 ## Ready-to-Use Install on Raspberry Pi / RetroPie (No Compiling Required)
 
-Most users do **not** need Rust or compilers on Raspberry Pi—install the prebuilt ARMv7 binary directly in one command:
+You do **not** need Rust, compilers, or a PC to use HEXADECK on your Raspberry Pi:
 
-```bash
-git clone https://github.com/Hexa404/hexadeck.git && cd hexadeck && bash install.sh
-```
-- Direct prebuilt binary download: **[`hexadeck` (ARMv7 Raspberry Pi)](https://github.com/Hexa404/hexadeck/raw/main/bin/hexadeck)** (`1.71 MB`).
-- `install.sh` checks [`requirements-os.txt`](requirements-os.txt), **skips packages already installed**, copies `bin/hexadeck` to `/opt/hexadeck/hexadeck`, creates `run_hexadeck.sh`, and backs up `/opt/retropie/configs/all/autostart.sh` before enabling boot selector.
-- **Skip modifying `autostart.sh`:** `bash install.sh --no-autostart`
+- **Method 1 — 1-Command Prebuilt Installer (Recommended):**
+  ```bash
+  git clone https://github.com/Hexa404/hexadeck.git && cd hexadeck && bash install.sh
+  ```
+  `install.sh` checks [`requirements-os.txt`](requirements-os.txt), **skips packages you already have**, copies the prebuilt ARMv7 binary (`bin/hexadeck`) to `/opt/hexadeck/hexadeck`, creates `run_hexadeck.sh`, and backs up `/opt/retropie/configs/all/autostart.sh` before enabling the boot selector. *(Pass `--no-autostart` to skip `autostart.sh`.)*
+
+- **Method 2 — Direct Binary Download (Without `git`):**
+  **[Download `hexadeck` (ARMv7 Raspberry Pi)](https://github.com/Hexa404/hexadeck/raw/main/bin/hexadeck)** (`1.71 MB`), or download directly on your Pi:
+  ```bash
+  sudo mkdir -p /opt/hexadeck && sudo curl -fSL https://github.com/Hexa404/hexadeck/raw/main/bin/hexadeck -o /opt/hexadeck/hexadeck && sudo chmod +x /opt/hexadeck/hexadeck
+  ```
+  Then create `/opt/hexadeck/run_hexadeck.sh` and enable it in `autostart.sh` as shown below.
 
 ---
 
-## Build from Source (For Developers)
+## Learn & Build from Source (For Developers)
+
+> **Raspberry Pi Zero 2 W Build Note:** Compiling Rust directly on a 512 MB Pi Zero 2 W takes a long time and can run out of RAM during `LTO` linking unless swap is enabled with `CARGO_BUILD_JOBS=1`. For development, we recommend **cross-compiling on a PC** (`armv7-unknown-linux-gnueabihf` via `cross` / `zig`) and copying `hexadeck` to `/opt/hexadeck/`, or building natively on a Pi 3/4.
 
 - **One-Command Build + Deploy:** `bash install.sh --build`
 - **Dependencies Only (Rust + OS packages):** `bash install.sh --deps-only`

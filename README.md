@@ -42,19 +42,25 @@ e# HEXADECK — Lightweight RetroPie Launcher & Fast EmulationStation Alternativ
 
 ---
 
-## Quick Install on Raspberry Pi / RetroPie (1 Command — Safe & Non-Destructive)
+## Ready-to-Use Install on Raspberry Pi / RetroPie (No Compiling Required)
 
-All dependencies are listed in [`Cargo.toml`](Cargo.toml) (Rust crates) and [`requirements-os.txt`](requirements-os.txt) (OS runtime/build packages). The installer **skips already-installed packages and toolchains** and creates timestamped backups before modifying `autostart.sh`:
+Most users do **not** need Rust or compilers on Raspberry Pi—install the prebuilt ARMv7 binary directly in one command:
 
 ```bash
 git clone https://github.com/Hexa404/hexadeck.git && cd hexadeck && bash install.sh
 ```
-- **Dependencies only (before manual build):** `bash install.sh --deps-only`
-- **Without changing boot autostart:** `bash install.sh --no-autostart`
+- Direct prebuilt binary download: **[`hexadeck` (ARMv7 Raspberry Pi)](https://github.com/Hexa404/hexadeck/raw/main/bin/hexadeck)** (`1.71 MB`).
+- `install.sh` checks [`requirements-os.txt`](requirements-os.txt), **skips packages already installed**, copies `bin/hexadeck` to `/opt/hexadeck/hexadeck`, creates `run_hexadeck.sh`, and backs up `/opt/retropie/configs/all/autostart.sh` before enabling boot selector.
+- **Skip modifying `autostart.sh`:** `bash install.sh --no-autostart`
 
 ---
 
-## Manual Installation (Raspberry Pi / RetroPie)
+## Build from Source (For Developers)
+
+- **One-Command Build + Deploy:** `bash install.sh --build`
+- **Dependencies Only (Rust + OS packages):** `bash install.sh --deps-only`
+
+### Manual Build & Setup (Raspberry Pi / RetroPie)
 
 ### 1. Build the Binary
 **Option A — Build directly on Raspberry Pi:**

@@ -236,16 +236,67 @@ fn draw_hexadeck_emblem(cv: &mut Canvas, fs: &mut FontStore, x: i32, y: i32, w: 
     );
 }
 
+fn draw_wifi_icon(cv: &mut Canvas, wx: i32, by: i32, col: [u8; 4], slash: bool) {
+    cv.fill_circle(wx, by, 1, col);
+    for r in [4i32, 7, 10] {
+        for dy in -r..=0 {
+            for dx in -r..=r {
+                let d2 = dx * dx + dy * dy;
+                if d2 >= (r - 1) * (r - 1) && d2 <= r * r + 1 && dy < 0 && dx.abs() * 10 <= (-dy) * 11 {
+                    cv.blend_px(wx + dx, by + dy, col, col[3]);
+                }
+            }
+        }
+    }
+    if slash {
+        cv.draw_line(wx - 7, by, wx + 7, by - 10, HERO_CORAL);
+        cv.draw_line(wx - 7, by - 1, wx + 6, by - 10, HERO_CORAL);
+    }
+}
+
+fn draw_bt_icon(cv: &mut Canvas, bx: i32, cy: i32, on: bool, connected: bool) {
+    let col = if on { [255, 194, 72, 255] } else { [124, 120, 114, 255] };
+    cv.draw_line(bx, cy - 6, bx, cy + 6, col);
+    cv.draw_line(bx, cy - 6, bx + 4, cy - 3, col);
+    cv.draw_line(bx + 4, cy - 3, bx - 3, cy + 3, col);
+    cv.draw_line(bx, cy + 6, bx + 4, cy + 3, col);
+    cv.draw_line(bx + 4, cy + 3, bx - 3, cy - 3, col);
+    if on && connected {
+        cv.fill_circle(bx + 6, cy + 4, 2, HERO_MINT);
+    } else if !on {
+        cv.draw_line(bx - 4, cy + 5, bx + 5, cy - 5, HERO_CORAL);
+        cv.draw_line(bx - 4, cy + 4, bx + 4, cy - 5, HERO_CORAL);
+    }
+}
+
+fn draw_status_icons(cv: &mut Canvas, net: sys_io::NetStatus) {
+    // Divider line + Bluetooth + Wi-Fi icons in top-right header pill
+    cv.fill_rect(455, 13, 1, 18, CARD_MID);
+    draw_bt_icon(cv, 466, 22, net.bt_on, net.bt_connected);
+    let wf_col = if net.wifi_connected {
+        HERO_MINT
+    } else if net.wifi_on {
+        HERO_GOLD
+    } else {
+        [124, 120, 114, 255]
+    };
+    draw_wifi_icon(cv, 488, 27, wf_col, !net.wifi_on);
+}
+
 enum AudioReq {
     Refresh,
     SetVol(u8),
     ResyncBt,
     TogglePwm(bool),
+    ToggleBt(bool),
+    ToggleWifi(bool),
     ResetEsDefault,
 }
 
 enum AudioResp {
     State(u8, String, bool, Option<String>),
+    BtState(bool, String),
+    WifiState(bool, String),
 }
 
 struct AsyncAssets {
@@ -349,6 +400,7 @@ struct App {
     audio_tx: Sender<AudioReq>,
     audio_rx: Receiver<AudioResp>,
     stats_cache: String,
+    net_status: sys_io::NetStatus,
     last_stats_poll: Instant,
     action_exit_code: Option<i32>,
 }
@@ -385,6 +437,16 @@ impl App {
                             p,
                             Some(format!("PWM Idle Mute: {}", if p { "ON" } else { "OFF" })),
                         ));
+                    }
+                    AudioReq::ToggleBt(en) => {
+                        let (bt_on, msg) = sys_io::toggle_bluetooth(en);
+                        let _ = tx_resp.send(AudioResp::BtState(bt_on, msg));
+                        let (v, o, p) = sys_io::query_audio_state();
+                        let _ = tx_resp.send(AudioResp::State(v, o, p, None));
+                    }
+                    AudioReq::ToggleWifi(en) => {
+                        let (wifi_on, msg) = sys_io::toggle_wifi(en);
+                        let _ = tx_resp.send(AudioResp::WifiState(wifi_on, msg));
                     }
                     AudioReq::ResetEsDefault => {
                         sys_io::set_master_volume(96);
@@ -437,6 +499,7 @@ impl App {
             audio_tx,
             audio_rx,
             stats_cache: sys_io::system_stats_text(),
+            net_status: sys_io::query_net_status(),
             last_stats_poll: Instant::now(),
             action_exit_code: None,
         };
@@ -519,6 +582,18 @@ impl App {
                     if let Some(msg) = notice {
                         self.setup_notice = msg;
                     }
+                    changed = true;
+                }
+                AudioResp::BtState(bt_on, msg) => {
+                    self.net_status.bt_on = bt_on;
+                    self.net_status = sys_io::query_net_status();
+                    self.setup_notice = msg;
+                    changed = true;
+                }
+                AudioResp::WifiState(wifi_on, msg) => {
+                    self.net_status.wifi_on = wifi_on;
+                    self.net_status = sys_io::query_net_status();
+                    self.setup_notice = msg;
                     changed = true;
                 }
             }
@@ -641,7 +716,7 @@ impl App {
 
     fn setup_row_count(&self) -> usize {
         match self.setup_tab {
-            SetupTab::General => 6,
+            SetupTab::General => 8,
             SetupTab::Screen => 6,
             SetupTab::Audio => 7,
         }
@@ -700,17 +775,42 @@ impl App {
                 save_cfg(&self.assets.cache_dir, &self.cfg);
                 self.play_scroll();
             }
-            2 if b == Btn::A => {
+            2 => {
+                let target = !self.net_status.wifi_on;
+                self.net_status.wifi_on = target;
+                if !target {
+                    self.net_status.wifi_connected = false;
+                }
+                self.setup_notice = if target {
+                    "Enabling Wi-Fi Radio...".into()
+                } else {
+                    "Disabling Wi-Fi Radio...".into()
+                };
+                let _ = self.audio_tx.send(AudioReq::ToggleWifi(target));
+                self.play_scroll();
+            }
+            3 => {
+                let target = !self.net_status.bt_on;
+                self.net_status.bt_on = target;
+                self.setup_notice = if target {
+                    "Enabling Bluetooth Radio...".into()
+                } else {
+                    "Disabling Bluetooth Radio...".into()
+                };
+                let _ = self.audio_tx.send(AudioReq::ToggleBt(target));
+                self.play_scroll();
+            }
+            4 if b == Btn::A => {
                 self.play_launch();
                 self.action_exit_code = Some(11);
             }
-            3 if b == Btn::A => {
+            5 if b == Btn::A => {
                 self.action_exit_code = Some(50);
             }
-            4 if b == Btn::A => {
+            6 if b == Btn::A => {
                 self.action_exit_code = Some(51);
             }
-            5 if b == Btn::A => {
+            7 if b == Btn::A => {
                 self.state = self.prev_state;
             }
             _ => {}
@@ -913,6 +1013,7 @@ impl App {
     fn render(&mut self, cv: &mut Canvas, fs: &mut FontStore) {
         if self.last_stats_poll.elapsed() >= Duration::from_secs(3) {
             self.stats_cache = sys_io::system_stats_text();
+            self.net_status = sys_io::query_net_status();
             self.last_stats_poll = Instant::now();
         }
         match self.state {
@@ -969,8 +1070,10 @@ impl App {
         );
 
         cv.draw_panel(238, 8, 266, 28, CARD_DARK, INK, INK, 2);
-        let aud_badge = format!("{} {}% | {}", self.audio_out, self.audio_vol, self.stats_cache);
-        cv.draw_text_in_rect(fs, 244, 10, 254, 24, 11, false, HERO_GOLD, None, HAlign::Center, &aud_badge);
+        let stats_short = self.stats_cache.trim_end_matches(" free");
+        let aud_badge = format!("{} {}% | {}", self.audio_out, self.audio_vol, stats_short);
+        cv.draw_text_in_rect(fs, 243, 10, 209, 24, 10, false, HERO_GOLD, None, HAlign::Center, &aud_badge);
+        draw_status_icons(cv, self.net_status);
 
         // Left Main Console Card inside Hero Stage (with procedural hardware motif ornament)
         cv.draw_panel(20, 54, 258, 134, CARD_DARK, INK, INK, 3);
@@ -1119,7 +1222,7 @@ impl App {
             fs,
             202,
             10,
-            120,
+            104,
             24,
             12,
             true,
@@ -1128,19 +1231,21 @@ impl App {
             HAlign::Left,
             &format!("{} ({})", hdr_mode, vis.len()),
         );
+        let stats_short = self.stats_cache.trim_end_matches(" free");
         cv.draw_text_in_rect(
             fs,
-            324,
+            308,
             10,
-            172,
+            143,
             24,
             10,
             false,
             WHITE,
             None,
             HAlign::Right,
-            &format!("{}% | {}", self.audio_vol, self.stats_cache),
+            &format!("{}% | {}", self.audio_vol, stats_short),
         );
+        draw_status_icons(cv, self.net_status);
 
         let list_x = 12;
         let list_y = 49;
@@ -1329,6 +1434,24 @@ impl App {
                     "Default Boot Launcher".into(),
                     if self.cfg.default_boot == "hexadeck" { "HEXADECK".into() } else { "EmulationStation".into() },
                 ),
+                (
+                    "Wi-Fi Radio".into(),
+                    if self.net_status.wifi_connected {
+                        "ON (Connected)".into()
+                    } else if self.net_status.wifi_on {
+                        "ON (Standby)".into()
+                    } else {
+                        "OFF".into()
+                    },
+                ),
+                (
+                    "Bluetooth Radio".into(),
+                    if self.net_status.bt_on {
+                        if self.net_status.bt_connected { "ON (Connected)".into() } else { "ON".into() }
+                    } else {
+                        "OFF".into()
+                    },
+                ),
                 ("Switch to EmulationStation Now".into(), "[A] Switch".into()),
                 ("Safe Reboot System".into(), "[A] Reboot".into()),
                 ("Safe Shutdown (Power Off)".into(), "[A] Shutdown".into()),
@@ -1358,18 +1481,20 @@ impl App {
             ],
         };
 
+        let stride = if rows.len() > 7 { 20 } else { 23 };
+        let row_h = if rows.len() > 7 { 19 } else { 21 };
         for (idx, (lbl, val)) in rows.iter().enumerate() {
-            let ry = my + 68 + idx as i32 * 23;
+            let ry = my + 68 + idx as i32 * stride;
             let sel = idx == self.setup_row;
             if sel {
-                cv.fill_rect(mx + 12, ry, mw - 24, 21, CARD_DARK);
-                cv.fill_rect(mx + 12, ry, 5, 21, HERO_TEAL);
-                cv.draw_rect_thick(mx + 12, ry, mw - 24, 21, 1, HERO_GOLD);
+                cv.fill_rect(mx + 12, ry, mw - 24, row_h, CARD_DARK);
+                cv.fill_rect(mx + 12, ry, 5, row_h, HERO_TEAL);
+                cv.draw_rect_thick(mx + 12, ry, mw - 24, row_h, 1, HERO_GOLD);
             }
             let lcol = if sel { WHITE } else { INK };
             let vcol = if sel { HERO_GOLD } else { HERO_CORAL };
-            cv.draw_text_in_rect(fs, mx + 24, ry, 256, 21, 11, sel, lcol, None, HAlign::Left, lbl);
-            cv.draw_text_in_rect(fs, mx + 282, ry, mw - 302, 21, 11, true, vcol, None, HAlign::Right, val);
+            cv.draw_text_in_rect(fs, mx + 24, ry, 256, row_h, 11, sel, lcol, None, HAlign::Left, lbl);
+            cv.draw_text_in_rect(fs, mx + 282, ry, mw - 302, row_h, 11, true, vcol, None, HAlign::Right, val);
         }
 
         let foot = if !self.setup_notice.is_empty() {

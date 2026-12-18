@@ -1756,6 +1756,72 @@ pub mod sys_io {
         }
     }
 
+    #[derive(Clone, Copy, Default, PartialEq, Eq)]
+    pub struct NetStatus {
+        pub bt_on: bool,
+        pub bt_connected: bool,
+        pub wifi_on: bool,
+        pub wifi_connected: bool,
+    }
+
+    pub fn query_net_status() -> NetStatus {
+        let hci_present = Path::new("/sys/class/bluetooth/hci0").exists();
+        let mut bt_unblocked = false;
+        let mut wlan_unblocked = false;
+        let mut wlan_rfkill_seen = false;
+        if let Ok(entries) = fs::read_dir("/sys/class/rfkill") {
+            for e in entries.flatten() {
+                let p = e.path();
+                if let Ok(kind) = fs::read_to_string(p.join("type")) {
+                    let soft = fs::read_to_string(p.join("soft")).unwrap_or_default();
+                    let hard = fs::read_to_string(p.join("hard")).unwrap_or_default();
+                    let unblocked = soft.trim() == "0" && hard.trim() == "0";
+                    match kind.trim() {
+                        "bluetooth" if unblocked => bt_unblocked = true,
+                        "wlan" => {
+                            wlan_rfkill_seen = true;
+                            if unblocked {
+                                wlan_unblocked = true;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+        let bt_on = hci_present && bt_unblocked;
+        let mut bt_connected = false;
+        if bt_on {
+            if let Ok(entries) = fs::read_dir("/sys/class/bluetooth") {
+                for e in entries.flatten() {
+                    if let Some(name) = e.file_name().to_str() {
+                        if name.starts_with("hci0:") {
+                            bt_connected = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        let wlan_present = Path::new("/sys/class/net/wlan0").exists();
+        let wifi_on = wlan_present && (wlan_unblocked || !wlan_rfkill_seen);
+        let oper_up = fs::read_to_string("/sys/class/net/wlan0/operstate")
+            .map(|s| s.trim() == "up")
+            .unwrap_or(false);
+        let has_route = fs::read_to_string("/proc/net/route")
+            .map(|s| s.lines().any(|l| l.starts_with("wlan0\t")))
+            .unwrap_or(false);
+        let wifi_connected = wifi_on && oper_up && has_route;
+
+        NetStatus {
+            bt_on,
+            bt_connected,
+            wifi_on,
+            wifi_connected,
+        }
+    }
+
     pub fn system_stats_text() -> String {
         let temp = fs::read_to_string("/sys/class/thermal/thermal_zone0/temp")
             .ok()
@@ -1858,6 +1924,40 @@ pub mod sys_io {
             .args(["systemctl", verb, "pwm-idle-mute.service"])
             .status();
     }
+
+    pub fn toggle_bluetooth(enable: bool) -> (bool, String) {
+        let rfkill = if Path::new("/usr/sbin/rfkill").exists() {
+            "/usr/sbin/rfkill"
+        } else {
+            "rfkill"
+        };
+        if enable {
+            let _ = Command::new("sudo").args([rfkill, "unblock", "bluetooth"]).status();
+            let _ = Command::new("sudo").args(["systemctl", "start", "bluetooth", "bluealsa"]).status();
+            (true, "Bluetooth Radio: ON".into())
+        } else {
+            let _ = Command::new("sudo").args([rfkill, "block", "bluetooth"]).status();
+            let _ = Command::new("sudo").args(["/usr/local/bin/bt-audio-switch.sh", "0"]).status();
+            (false, "Bluetooth Radio: OFF".into())
+        }
+    }
+
+    pub fn toggle_wifi(enable: bool) -> (bool, String) {
+        let rfkill = if Path::new("/usr/sbin/rfkill").exists() {
+            "/usr/sbin/rfkill"
+        } else {
+            "rfkill"
+        };
+        if enable {
+            let _ = Command::new("sudo").args([rfkill, "unblock", "wifi"]).status();
+            let _ = Command::new("sudo").args(["ip", "link", "set", "wlan0", "up"]).status();
+            let _ = Command::new("sudo").args(["wpa_cli", "-i", "wlan0", "reconfigure"]).status();
+            (true, "Wi-Fi Radio: ON (Connecting...)".into())
+        } else {
+            let _ = Command::new("sudo").args([rfkill, "block", "wifi"]).status();
+            (false, "Wi-Fi Radio: OFF".into())
+        }
+    }
 }
 
 #[cfg(not(unix))]
@@ -1881,11 +1981,27 @@ pub mod sys_io {
         pub fn new() -> Self { Self }
         pub fn play(&self, _wav_path: &Path) {}
     }
+    #[derive(Clone, Copy, Default, PartialEq, Eq)]
+    pub struct NetStatus {
+        pub bt_on: bool,
+        pub bt_connected: bool,
+        pub wifi_on: bool,
+        pub wifi_connected: bool,
+    }
+    pub fn query_net_status() -> NetStatus {
+        NetStatus { bt_on: true, bt_connected: false, wifi_on: true, wifi_connected: true }
+    }
     pub fn system_stats_text() -> String { "43.8C | 351MB free".into() }
     pub fn query_audio_state() -> (u8, String, bool) { (96, "Speaker".into(), true) }
     pub fn set_master_volume(_pct: u8) {}
     pub fn trigger_bt_resync() -> String { "Synced (Mock)".into() }
     pub fn toggle_pwm_idle_mute(_enable: bool) {}
+    pub fn toggle_bluetooth(enable: bool) -> (bool, String) {
+        (enable, if enable { "Bluetooth Radio: ON".into() } else { "Bluetooth Radio: OFF".into() })
+    }
+    pub fn toggle_wifi(enable: bool) -> (bool, String) {
+        (enable, if enable { "Wi-Fi Radio: ON".into() } else { "Wi-Fi Radio: OFF".into() })
+    }
 }
 
 pub fn default_cache_dir() -> PathBuf {

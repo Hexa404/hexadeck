@@ -1,0 +1,3 @@
+eeh*.sh text eol=lf
+*.py text eol=lf
+requirements-*.txt text eol=lf

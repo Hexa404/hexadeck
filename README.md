@@ -1,4 +1,4 @@
-# HEXADECK — Lightweight RetroPie Launcher & Fast EmulationStation Alternative (Rust)
+e# HEXADECK — Lightweight RetroPie Launcher & Fast EmulationStation Alternative (Rust)
 
 > **Lightweight RetroPie frontend and game launcher for Raspberry Pi Zero 2 W and low-RAM SBC handhelds.** Built in pure Rust with hardware-VSYNC Broadcom EGL / DispmanX rendering, shared EmulationStation ROM/boxart metadata, and **0 MB in-game RAM overhead**.
 
@@ -42,7 +42,19 @@
 
 ---
 
-## Installation (Raspberry Pi / RetroPie)
+## Quick Install on Raspberry Pi / RetroPie (1 Command — Safe & Non-Destructive)
+
+All dependencies are listed in [`Cargo.toml`](Cargo.toml) (Rust crates) and [`requirements-os.txt`](requirements-os.txt) (OS runtime/build packages). The installer **skips already-installed packages and toolchains** and creates timestamped backups before modifying `autostart.sh`:
+
+```bash
+git clone https://github.com/Hexa404/hexadeck.git && cd hexadeck && bash install.sh
+```
+- **Dependencies only (before manual build):** `bash install.sh --deps-only`
+- **Without changing boot autostart:** `bash install.sh --no-autostart`
+
+---
+
+## Manual Installation (Raspberry Pi / RetroPie)
 
 ### 1. Build the Binary
 **Option A — Build directly on Raspberry Pi:**
